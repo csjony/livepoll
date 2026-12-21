@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MIX_ENV: test
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: "28"
+          elixir-version: "1.19"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+          key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}-${{ hashFiles('mix.exs') }}
+      - run: mix deps.get
+      - run: mix compile --warnings-as-errors
+      - name: Formatting
+        run: mix format --check-formatted || (mix format && git diff && exit 1)
+      - run: mix test
+      - name: Keep the resolved lock file
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: mix-lock
+          path: mix.lock
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t livepoll:ci .
+      - name: Release starts, migrates and answers
+        run: |
+          docker network create lp
+          docker run -d --name db --network lp -e POSTGRES_PASSWORD=postgres postgres:18-alpine
+          sleep 5
+          docker run --rm --network lp -e DATABASE_URL=ecto://postgres:postgres@db/postgres \
+            -e SECRET_KEY_BASE=$(openssl rand -base64 48) livepoll:ci bin/migrate
+          docker run -d --name app --network lp -p 4000:4000 -e PHX_SERVER=true -e PHX_HOST=localhost \
+            -e DATABASE_URL=ecto://postgres:postgres@db/postgres -e SECRET_KEY_BASE=$(openssl rand -base64 48) livepoll:ci
+          for i in $(seq 1 30); do curl -fsS localhost:4000/healthz && break; sleep 2; done
+          curl -fsS localhost:4000/ | grep -q "Ask the room"
+          curl -fsS -o /dev/null localhost:4000/vendor/phoenix_live_view/phoenix_live_view.esm.js
+      - if: failure()
+        run: docker logs app 2>&1 | tail -60
