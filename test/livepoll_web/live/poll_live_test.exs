@@ -41,6 +41,8 @@ defmodule LivepollWeb.PollLiveTest do
 
     assert path == "/p/#{poll.code}"
 
+    {:ok, view, _html} = live(conn, ~p"/")
+
     assert view |> form("#join-form", code: "ZZZZZZ") |> render_submit() =~
              "No poll has that code"
   end

@@ -139,10 +139,17 @@ defmodule Livepoll.Polls do
     :ok
   end
 
+  # Reload first: the caller's struct can be stale (another tab may have closed the
+  # poll), and a changeset against a stale status would silently skip the update.
   defp set_status(poll, status) do
-    {:ok, poll} = poll |> Ecto.Changeset.change(status: status) |> Repo.update()
+    {:ok, updated} =
+      poll
+      |> Repo.reload!()
+      |> Ecto.Changeset.change(status: status)
+      |> Repo.update()
+
     Phoenix.PubSub.broadcast(Livepoll.PubSub, topic(poll), {:status, status})
-    {:ok, poll}
+    {:ok, %{poll | status: updated.status, updated_at: updated.updated_at}}
   end
 
   defp broadcast_results(poll) do

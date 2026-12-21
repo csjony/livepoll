@@ -66,7 +66,7 @@ defmodule LivepollWeb.VoteLive do
 
     with {id, ""} <- Integer.parse(option),
          :ok <- Polls.vote(poll, voter_id, id) do
-      {:noreply, assign(socket, mine: id)}
+      {:noreply, assign(socket, mine: id, results: Polls.results(poll))}
     else
       {:error, :closed} ->
         {:noreply,
