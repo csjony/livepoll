@@ -13,7 +13,9 @@ defmodule LivepollWeb.VoteLive do
       poll ->
         if connected?(socket) do
           Polls.subscribe(poll)
-          {:ok, _} = Presence.track(self(), Polls.topic(poll), socket.assigns.voter_id, %{role: "audience"})
+
+          {:ok, _} =
+            Presence.track(self(), Polls.topic(poll), socket.assigns.voter_id, %{role: "audience"})
         end
 
         {:ok,
@@ -66,9 +68,17 @@ defmodule LivepollWeb.VoteLive do
          :ok <- Polls.vote(poll, voter_id, id) do
       {:noreply, assign(socket, mine: id)}
     else
-      {:error, :closed} -> {:noreply, socket |> assign(poll: %{poll | status: :closed}) |> put_flash(:error, "Voting has closed.")}
-      {:error, :already_voted} -> {:noreply, put_flash(socket, :error, "You have already voted in this poll.")}
-      _ -> {:noreply, put_flash(socket, :error, "That option is not part of this poll.")}
+      {:error, :closed} ->
+        {:noreply,
+         socket
+         |> assign(poll: %{poll | status: :closed})
+         |> put_flash(:error, "Voting has closed.")}
+
+      {:error, :already_voted} ->
+        {:noreply, put_flash(socket, :error, "You have already voted in this poll.")}
+
+      _ ->
+        {:noreply, put_flash(socket, :error, "That option is not part of this poll.")}
     end
   end
 
@@ -79,5 +89,6 @@ defmodule LivepollWeb.VoteLive do
     {:noreply, assign(socket, poll: %{socket.assigns.poll | status: status})}
   end
 
-  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket), do: {:noreply, socket}
+  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket),
+    do: {:noreply, socket}
 end

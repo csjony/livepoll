@@ -29,7 +29,10 @@ defmodule Livepoll.Polls do
       %Poll{options: []}
       |> Poll.create_changeset(attrs)
       |> Ecto.Changeset.put_change(:code, new_code())
-      |> Ecto.Changeset.put_change(:presenter_token, :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false))
+      |> Ecto.Changeset.put_change(
+        :presenter_token,
+        :crypto.strong_rand_bytes(24) |> Base.url_encode64(padding: false)
+      )
       |> Ecto.Changeset.unique_constraint(:code)
 
     case Repo.insert(changeset) do
@@ -69,7 +72,14 @@ defmodule Livepoll.Polls do
 
       true ->
         now = DateTime.utc_now(:second)
-        vote = %Vote{poll_id: poll.id, voter_id: voter_id, option_id: option_id, inserted_at: now, updated_at: now}
+
+        vote = %Vote{
+          poll_id: poll.id,
+          voter_id: voter_id,
+          option_id: option_id,
+          inserted_at: now,
+          updated_at: now
+        }
 
         on_conflict =
           if poll.allow_change,
@@ -88,7 +98,11 @@ defmodule Livepoll.Polls do
   end
 
   def my_vote(%Poll{id: poll_id}, voter_id) do
-    Repo.one(from v in Vote, where: v.poll_id == ^poll_id and v.voter_id == ^voter_id, select: v.option_id)
+    Repo.one(
+      from v in Vote,
+        where: v.poll_id == ^poll_id and v.voter_id == ^voter_id,
+        select: v.option_id
+    )
   end
 
   @doc "Counts per option, in option order, plus the total."
@@ -108,7 +122,11 @@ defmodule Livepoll.Polls do
 
     %{
       total: total,
-      options: Enum.map(rows, &Map.put(&1, :percent, if(total == 0, do: 0, else: round(&1.votes * 100 / total))))
+      options:
+        Enum.map(
+          rows,
+          &Map.put(&1, :percent, if(total == 0, do: 0, else: round(&1.votes * 100 / total)))
+        )
     }
   end
 

@@ -7,7 +7,10 @@ config :livepoll,
 config :livepoll, LivepollWeb.Endpoint,
   url: [host: "localhost"],
   adapter: Bandit.PhoenixAdapter,
-  render_errors: [formats: [html: LivepollWeb.ErrorHTML, json: LivepollWeb.ErrorJSON], layout: false],
+  render_errors: [
+    formats: [html: LivepollWeb.ErrorHTML, json: LivepollWeb.ErrorJSON],
+    layout: false
+  ],
   pubsub_server: Livepoll.PubSub,
   live_view: [signing_salt: "3kQ8vZpW"]
 

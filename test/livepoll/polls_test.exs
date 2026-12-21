@@ -3,7 +3,8 @@ defmodule Livepoll.PollsTest do
 
   alias Livepoll.Polls
 
-  defp options(labels), do: labels |> Enum.with_index() |> Map.new(fn {l, i} -> {"#{i}", %{"label" => l}} end)
+  defp options(labels),
+    do: labels |> Enum.with_index() |> Map.new(fn {l, i} -> {"#{i}", %{"label" => l}} end)
 
   describe "create_poll/1" do
     test "gives a readable join code and a secret presenter token" do
@@ -15,16 +16,30 @@ defmodule Livepoll.PollsTest do
     end
 
     test "checks the question and the options" do
-      assert {:error, cs} = Polls.create_poll(%{"question" => "  ", "options" => options(["A", "B"])})
+      assert {:error, cs} =
+               Polls.create_poll(%{"question" => "  ", "options" => options(["A", "B"])})
+
       assert "write a question" in errors_on(cs).question
 
-      assert {:error, cs} = Polls.create_poll(%{"question" => "Pick one", "options" => options(["Only one"])})
+      assert {:error, cs} =
+               Polls.create_poll(%{"question" => "Pick one", "options" => options(["Only one"])})
+
       assert "add at least two options" in errors_on(cs).options
 
-      assert {:error, cs} = Polls.create_poll(%{"question" => "Pick one", "options" => options(~w(a b c d e f g))})
+      assert {:error, cs} =
+               Polls.create_poll(%{
+                 "question" => "Pick one",
+                 "options" => options(~w(a b c d e f g))
+               })
+
       assert "use at most six options" in errors_on(cs).options
 
-      assert {:error, cs} = Polls.create_poll(%{"question" => "Pick one", "options" => options(["Yes", " yes "])})
+      assert {:error, cs} =
+               Polls.create_poll(%{
+                 "question" => "Pick one",
+                 "options" => options(["Yes", " yes "])
+               })
+
       assert "options must be different" in errors_on(cs).options
     end
 
@@ -43,12 +58,19 @@ defmodule Livepoll.PollsTest do
       %{poll: poll, lunch: lunch, dinner: dinner}
     end
 
-    test "counts one vote per person and lets them change it", %{poll: poll, lunch: lunch, dinner: dinner} do
+    test "counts one vote per person and lets them change it", %{
+      poll: poll,
+      lunch: lunch,
+      dinner: dinner
+    } do
       assert :ok = Polls.vote(poll, "ana", lunch.id)
       assert :ok = Polls.vote(poll, "ben", lunch.id)
       assert :ok = Polls.vote(poll, "ana", dinner.id)
 
-      assert %{total: 2, options: [%{label: "Lunch", votes: 1, percent: 50}, %{label: "Dinner", votes: 1}]} =
+      assert %{
+               total: 2,
+               options: [%{label: "Lunch", votes: 1, percent: 50}, %{label: "Dinner", votes: 1}]
+             } =
                Polls.results(poll)
 
       assert Polls.my_vote(poll, "ana") == dinner.id
@@ -62,7 +84,10 @@ defmodule Livepoll.PollsTest do
       assert Polls.my_vote(poll, "ana") == lunch.id
     end
 
-    test "refuses votes on a closed poll or for another poll's option", %{poll: poll, lunch: lunch} do
+    test "refuses votes on a closed poll or for another poll's option", %{
+      poll: poll,
+      lunch: lunch
+    } do
       other = poll_fixture()
       assert {:error, :unknown_option} = Polls.vote(poll, "ana", hd(other.options).id)
       {:ok, _} = Polls.close(poll)
@@ -94,7 +119,8 @@ defmodule Livepoll.PollsTest do
       )
       |> Enum.each(fn {:ok, result} -> assert result == :ok end)
 
-      assert %{total: 40, options: [%{votes: 30, percent: 75}, %{votes: 10, percent: 25}]} = Polls.results(poll)
+      assert %{total: 40, options: [%{votes: 30, percent: 75}, %{votes: 10, percent: 25}]} =
+               Polls.results(poll)
     end
   end
 end

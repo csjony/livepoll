@@ -2,7 +2,11 @@
 {:ok, poll} =
   Livepoll.Polls.create_poll(%{
     "question" => "Which day suits the team offsite?",
-    "options" => %{"0" => %{"label" => "Thursday"}, "1" => %{"label" => "Friday"}, "2" => %{"label" => "Monday"}}
+    "options" => %{
+      "0" => %{"label" => "Thursday"},
+      "1" => %{"label" => "Friday"},
+      "2" => %{"label" => "Monday"}
+    }
   })
 
 IO.puts("Audience: http://localhost:4000/p/#{poll.code}")

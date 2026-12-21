@@ -42,10 +42,17 @@ defmodule Livepoll.Polls.Poll do
     labels = Enum.map(options, &String.downcase(&1 || ""))
 
     cond do
-      length(options) < 2 -> add_error(changeset, :options, "add at least two options")
-      length(options) > 6 -> add_error(changeset, :options, "use at most six options")
-      length(Enum.uniq(labels)) != length(labels) -> add_error(changeset, :options, "options must be different")
-      true -> changeset
+      length(options) < 2 ->
+        add_error(changeset, :options, "add at least two options")
+
+      length(options) > 6 ->
+        add_error(changeset, :options, "use at most six options")
+
+      length(Enum.uniq(labels)) != length(labels) ->
+        add_error(changeset, :options, "options must be different")
+
+      true ->
+        changeset
     end
   end
 end

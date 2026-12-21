@@ -11,7 +11,10 @@ defmodule LivepollWeb.PresentLive do
   def mount(%{"token" => token}, _session, socket) do
     case Polls.get_by_token(token) do
       nil ->
-        {:ok, socket |> put_flash(:error, "That presenter link is not valid.") |> push_navigate(to: ~p"/")}
+        {:ok,
+         socket
+         |> put_flash(:error, "That presenter link is not valid.")
+         |> push_navigate(to: ~p"/")}
 
       poll ->
         if connected?(socket), do: Polls.subscribe(poll)
@@ -56,10 +59,16 @@ defmodule LivepollWeb.PresentLive do
   end
 
   @impl true
-  def handle_event("close", _, socket), do: {:noreply, update_poll(socket, Polls.close(socket.assigns.poll))}
-  def handle_event("reopen", _, socket), do: {:noreply, update_poll(socket, Polls.reopen(socket.assigns.poll))}
+  def handle_event("close", _, socket),
+    do: {:noreply, update_poll(socket, Polls.close(socket.assigns.poll))}
+
+  def handle_event("reopen", _, socket),
+    do: {:noreply, update_poll(socket, Polls.reopen(socket.assigns.poll))}
+
   def handle_event("ask_reset", _, socket), do: {:noreply, assign(socket, confirm_reset: true)}
-  def handle_event("cancel_reset", _, socket), do: {:noreply, assign(socket, confirm_reset: false)}
+
+  def handle_event("cancel_reset", _, socket),
+    do: {:noreply, assign(socket, confirm_reset: false)}
 
   def handle_event("reset", _, socket) do
     :ok = Polls.reset(socket.assigns.poll)
@@ -68,13 +77,16 @@ defmodule LivepollWeb.PresentLive do
 
   @impl true
   def handle_info({:results, results}, socket), do: {:noreply, assign(socket, results: results)}
-  def handle_info({:status, status}, socket), do: {:noreply, assign(socket, poll: %{socket.assigns.poll | status: status})}
+
+  def handle_info({:status, status}, socket),
+    do: {:noreply, assign(socket, poll: %{socket.assigns.poll | status: status})}
 
   def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket) do
     {:noreply, assign(socket, watching: watching(socket.assigns.poll))}
   end
 
-  defp update_poll(socket, {:ok, poll}), do: assign(socket, poll: %{poll | options: socket.assigns.poll.options})
+  defp update_poll(socket, {:ok, poll}),
+    do: assign(socket, poll: %{poll | options: socket.assigns.poll.options})
 
   defp watching(poll), do: poll |> Polls.topic() |> Presence.list() |> map_size()
 end

@@ -50,8 +50,12 @@ defmodule LivepollWeb.HomeLive do
         </button>
         <label class="check">
           <input type="hidden" name="poll[allow_change]" value="false" />
-          <input type="checkbox" name="poll[allow_change]" value="true" checked={@form[:allow_change].value != false} />
-          People can change their vote while the poll is open
+          <input
+            type="checkbox"
+            name="poll[allow_change]"
+            value="true"
+            checked={@form[:allow_change].value != false}
+          /> People can change their vote while the poll is open
         </label>
         <button type="submit" class="primary">Create poll</button>
       </.form>
@@ -81,8 +85,12 @@ defmodule LivepollWeb.HomeLive do
 
   def handle_event("join", %{"code" => code}, socket) do
     case Polls.get_by_code(code) do
-      nil -> {:noreply, socket |> assign(join_code: code) |> put_flash(:error, "No poll has that code.")}
-      poll -> {:noreply, push_navigate(socket, to: ~p"/p/#{poll.code}")}
+      nil ->
+        {:noreply,
+         socket |> assign(join_code: code) |> put_flash(:error, "No poll has that code.")}
+
+      poll ->
+        {:noreply, push_navigate(socket, to: ~p"/p/#{poll.code}")}
     end
   end
 

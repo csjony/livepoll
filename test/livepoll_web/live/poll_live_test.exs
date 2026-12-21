@@ -22,7 +22,10 @@ defmodule LivepollWeb.PollLiveTest do
     {:error, {:live_redirect, %{to: "/present/" <> token}}} =
       view
       |> form("#poll-form",
-        poll: %{question: "Best editor?", options: %{"0" => %{label: "Vim"}, "1" => %{label: "Emacs"}}}
+        poll: %{
+          question: "Best editor?",
+          options: %{"0" => %{label: "Vim"}, "1" => %{label: "Emacs"}}
+        }
       )
       |> render_submit()
 
@@ -32,9 +35,14 @@ defmodule LivepollWeb.PollLiveTest do
   test "joining with a code", %{conn: conn} do
     poll = poll_fixture()
     {:ok, view, _html} = live(conn, ~p"/")
-    assert {:error, {:live_redirect, %{to: path}}} = view |> form("#join-form", code: poll.code) |> render_submit()
+
+    assert {:error, {:live_redirect, %{to: path}}} =
+             view |> form("#join-form", code: poll.code) |> render_submit()
+
     assert path == "/p/#{poll.code}"
-    assert view |> form("#join-form", code: "ZZZZZZ") |> render_submit() =~ "No poll has that code"
+
+    assert view |> form("#join-form", code: "ZZZZZZ") |> render_submit() =~
+             "No poll has that code"
   end
 
   test "a vote shows up on the presenter's screen at once", %{conn: conn} do
@@ -90,7 +98,9 @@ defmodule LivepollWeb.PollLiveTest do
     :ok = Polls.vote(poll, "ana", hd(poll.options).id)
     {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
 
-    assert presenter |> element("#reset") |> render_click() =~ "This removes every vote (1 so far)"
+    assert presenter |> element("#reset") |> render_click() =~
+             "This removes every vote (1 so far)"
+
     presenter |> element("#confirm-reset") |> render_click()
     assert render(presenter) =~ "0 votes"
   end

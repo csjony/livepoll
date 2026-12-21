@@ -24,7 +24,9 @@ defmodule LivepollWeb.CoreComponents do
         <span class="count" data-votes={o.votes}>{o.votes} ({o.percent}%)</span>
       </li>
     </ol>
-    <p class="muted" id="total">{@results.total} {if @results.total == 1, do: "vote", else: "votes"}</p>
+    <p class="muted" id="total">
+      {@results.total} {if @results.total == 1, do: "vote", else: "votes"}
+    </p>
     """
   end
 
