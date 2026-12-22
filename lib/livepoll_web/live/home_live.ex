@@ -19,8 +19,7 @@ defmodule LivepollWeb.HomeLive do
     <section :if={@demo} class="card demo" id="demo">
       <h2>Try the demo poll</h2>
       <p>
-        Open the presenter screen in one window and vote in another (or on your phone with code
-        <strong>{Livepoll.Demo.code()}</strong>). Results move the moment a vote lands.
+        Open the presenter screen in one window and vote in another (or on your phone with code <strong>{Livepoll.Demo.code()}</strong>). Results move the moment a vote lands.
       </p>
       <p class="demo-links">
         <.link navigate={~p"/present/#{Livepoll.Demo.presenter_token()}"} class="button primary">
