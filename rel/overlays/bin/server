@@ -2,6 +2,11 @@
 # Migrates, recreates the demo poll when LIVEPOLL_DEMO=1, then serves.
 set -eu
 cd -P -- "$(dirname -- "$0")"
+# The demo has no long-lived sessions, so a key made at start is enough there.
+if [ -z "${SECRET_KEY_BASE:-}" ] && [ "${LIVEPOLL_DEMO:-0}" = "1" ]; then
+  SECRET_KEY_BASE=$(head -c 48 /dev/urandom | base64 | tr -d '\n')
+  export SECRET_KEY_BASE
+fi
 # A sleeping free-tier database can take a few seconds to wake up.
 tries=0
 until ./livepoll eval Livepoll.Release.migrate; do
