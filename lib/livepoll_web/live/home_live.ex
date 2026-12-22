@@ -8,7 +8,7 @@ defmodule LivepollWeb.HomeLive do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(page_title: "New poll", join_code: "")
+     |> assign(page_title: "New poll", join_code: "", demo: Livepoll.Demo.enabled?())
      |> assign_form(Polls.change_new_poll())}
   end
 
@@ -16,6 +16,19 @@ defmodule LivepollWeb.HomeLive do
   def render(assigns) do
     ~H"""
     <.flash_group flash={@flash} />
+    <section :if={@demo} class="card demo" id="demo">
+      <h2>Try the demo poll</h2>
+      <p>
+        Open the presenter screen in one window and vote in another (or on your phone with code
+        <strong>{Livepoll.Demo.code()}</strong>). Results move the moment a vote lands.
+      </p>
+      <p class="demo-links">
+        <.link navigate={~p"/present/#{Livepoll.Demo.presenter_token()}"} class="button primary">
+          Presenter screen
+        </.link>
+        <.link navigate={~p"/p/#{Livepoll.Demo.code()}"} class="button">Vote as the audience</.link>
+      </p>
+    </section>
     <section class="card">
       <h1>Ask the room</h1>
       <.form for={@form} id="poll-form" phx-change="validate" phx-submit="create">

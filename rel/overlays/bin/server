@@ -1,4 +1,15 @@
 #!/bin/sh
+# Migrates, recreates the demo poll when LIVEPOLL_DEMO=1, then serves.
 set -eu
 cd -P -- "$(dirname -- "$0")"
+# A sleeping free-tier database can take a few seconds to wake up.
+tries=0
+until ./livepoll eval Livepoll.Release.migrate; do
+  tries=$((tries + 1))
+  [ "$tries" -ge 10 ] && exit 1
+  sleep 3
+done
+if [ "${LIVEPOLL_DEMO:-0}" = "1" ]; then
+  ./livepoll eval Livepoll.Release.seed_demo
+fi
 PHX_SERVER=true exec ./livepoll start

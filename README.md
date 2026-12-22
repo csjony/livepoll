@@ -9,6 +9,12 @@ Livepoll runs live audience polls. A presenter types a question, puts the six-le
 
 > Portfolio project, built with AI-assisted engineering.
 
+## Demo
+
+**[See Livepoll in action](https://csjony.github.io/livepoll/)**: screenshots taken on every push (a vote from a phone landing on the presenter screen), and a link to the live app once it is hosted.
+
+[![The presenter screen with live results](https://csjony.github.io/livepoll/shots/presenter.png)](https://csjony.github.io/livepoll/)
+
 ## How it works
 
 | Page | Who | What happens |
@@ -42,13 +48,14 @@ The suite covers the poll rules (validation, one vote each, changing a vote, clo
 
 ## Deploy
 
-The Dockerfile builds an Elixir release. Run migrations, then start the server:
+The Dockerfile builds an Elixir release. The server migrates on start, then serves:
 
 ```bash
 docker build -t livepoll .
-docker run --rm -e DATABASE_URL=ecto://… -e SECRET_KEY_BASE=… livepoll bin/migrate
 docker run -p 4000:4000 -e DATABASE_URL=ecto://… -e SECRET_KEY_BASE=… -e PHX_HOST=polls.example.com livepoll
 ```
+
+With `LIVEPOLL_DEMO=1` it also recreates a demo poll (code `TEAM24`) at every start, and the home page links to it. On Render, `PORT` and `RENDER_EXTERNAL_HOSTNAME` are picked up automatically; with a Neon database, set `NEON_URL` (the project's connection string) and `DEMO_DB`, and the app connects over TLS.
 
 `SECRET_KEY_BASE` comes from `mix phx.gen.secret`. For several instances behind a load balancer, set `DNS_CLUSTER_QUERY` so the nodes find each other and share PubSub and Presence.
 
@@ -57,6 +64,7 @@ docker run -p 4000:4000 -e DATABASE_URL=ecto://… -e SECRET_KEY_BASE=… -e PHX
 ```
 lib/livepoll/polls.ex          polls, votes, results, broadcasts
 lib/livepoll/polls/            Ecto schemas
+lib/livepoll/demo.ex           the public demo's sample poll
 lib/livepoll_web/live/         HomeLive, VoteLive, PresentLive
 lib/livepoll_web/voter_id.ex   voter id in the session and on the socket
 priv/repo/migrations/          tables and unique indexes
