@@ -21,6 +21,7 @@ button:disabled { opacity: 0.6; cursor: default; }
 .choices { display: grid; gap: 0.6rem; margin: 1rem 0; }
 .choice { text-align: left; padding: 0.8rem 1rem; } .choice.chosen { border-color: var(--accent); background: #f5f3ff; font-weight: 600; }
 .bars { list-style: none; padding: 0; } .bar { display: grid; grid-template-columns: 10rem 1fr 6rem; gap: 0.6rem; align-items: center; margin: 0.5rem 0; }
+@media (max-width: 560px) { .bar { grid-template-columns: minmax(0, 6rem) 1fr auto; } }
 .track { background: #eef; border-radius: 6px; height: 1.4rem; overflow: hidden; }
 .fill { display: block; height: 100%; background: var(--accent); transition: width 0.4s ease; }
 .bar.mine .label { font-weight: 700; } .count { text-align: right; font-variant-numeric: tabular-nums; }
