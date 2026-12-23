@@ -11,6 +11,8 @@ Livepoll runs live audience polls. A presenter types a question, puts the six-le
 
 ## Demo
 
+**[Open the live app](https://livepoll-demo.onrender.com/)**: runs on a free server that sleeps when idle, so the first visit can take about a minute. The data is made up and resets when it restarts.
+
 **[See Livepoll in action](https://csjony.github.io/livepoll/)**: screenshots taken on every push (a vote from a phone landing on the presenter screen), and a link to the live app once it is hosted.
 
 [![The presenter screen with live results](https://csjony.github.io/livepoll/shots/presenter.png)](https://csjony.github.io/livepoll/)
