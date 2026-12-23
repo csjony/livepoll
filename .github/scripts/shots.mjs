@@ -45,6 +45,7 @@ await phone.getByText('One word for next year?').waitFor();
 await phone.locator('#word-form input').fill('Momentum');
 await phone.locator('#word-form button').click();
 await phone.getByText('1 of 3 sent').waitFor();
+await pause(600);
 await phone.screenshot({ path: `${out}/phone-words.png` });
 await pause(500);
 await presenter.screenshot({ path: `${out}/cloud.png` });

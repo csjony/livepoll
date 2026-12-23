@@ -141,7 +141,7 @@ input.code { width: 12rem; text-transform: uppercase; letter-spacing: .25em; fon
 .stage-inner { display: flex; flex-direction: column; width: 100%; max-width: 960px; margin: 0 auto; }
 .stage-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .8rem; }
 .stage h1 { font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.015em; margin-bottom: 1.2rem; }
-.stage-results { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.4rem 1.8rem; box-shadow: var(--shadow); }
+.stage-results { flex: 1; display: flex; flex-direction: column; justify-content: center; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.4rem 1.8rem; box-shadow: var(--shadow); }
 .stage-controls { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: 1.2rem; flex-wrap: wrap; }
 .mid-controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
 .confirm { display: inline-flex; gap: .4rem; align-items: center; font-size: .9rem; }

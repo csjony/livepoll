@@ -151,7 +151,14 @@ defmodule LivepollWeb.CoreComponents do
   def results(%{results: %{kind: :words}} = assigns) do
     ~H"""
     <div class={["cloud", @big && "big"]} id="cloud" aria-label="Word cloud">
-      <span :for={w <- @results.words} class={"w s#{w.size}"} title={"#{w.count}"}>{w.text}</span>
+      <span
+        :for={w <- @results.words}
+        id={"word-#{:erlang.phash2(w.text)}"}
+        class={"w s#{w.size}"}
+        title={"#{w.count}"}
+      >
+        {w.text}
+      </span>
       <p :if={@results.words == []} class="muted">
         No words yet. They appear here as people send them.
       </p>
