@@ -3,7 +3,7 @@ defmodule LivepollWeb.PollLiveTest do
 
   alias Livepoll.Polls
 
-  # Presence updates arrive a moment after a viewer connects.
+  # Presence and PubSub updates arrive a moment after the action.
   defp eventually(fun, tries \\ 50) do
     cond do
       fun.() -> true
@@ -12,28 +12,29 @@ defmodule LivepollWeb.PollLiveTest do
     end
   end
 
-  test "creating a poll takes the presenter to their page", %{conn: conn} do
+  test "starting a session from a template takes the presenter to their console", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
 
     assert view
-           |> form("#poll-form", poll: %{question: "x"})
+           |> form("#session-form", session: %{title: "x"})
            |> render_change() =~ "should be at least 3 character"
 
     {:error, {:live_redirect, %{to: "/present/" <> token}}} =
       view
-      |> form("#poll-form",
-        poll: %{
-          question: "Best editor?",
-          options: %{"0" => %{label: "Vim"}, "1" => %{label: "Emacs"}}
-        }
-      )
+      |> form("#session-form", session: %{title: "Friday sync"}, template: "retro")
       |> render_submit()
 
-    assert Polls.get_by_token(token).question == "Best editor?"
+    poll = Polls.get_by_token(token)
+    assert poll.title == "Friday sync"
+    assert length(poll.questions) == 3
+
+    {:ok, _presenter, html} = live(conn, ~p"/present/#{token}")
+    assert html =~ "How did this sprint feel?"
+    assert html =~ poll.code
   end
 
   test "joining with a code", %{conn: conn} do
-    poll = poll_fixture()
+    poll = session_fixture()
     {:ok, view, _html} = live(conn, ~p"/")
 
     assert {:error, {:live_redirect, %{to: path}}} =
@@ -44,67 +45,185 @@ defmodule LivepollWeb.PollLiveTest do
     {:ok, view, _html} = live(conn, ~p"/")
 
     assert view |> form("#join-form", code: "ZZZZZZ") |> render_submit() =~
-             "No poll has that code"
+             "No session has that code"
   end
 
   test "a vote shows up on the presenter's screen at once", %{conn: conn} do
-    poll = poll_fixture()
-    [lunch, _] = poll.options
+    poll = session_fixture()
+    [lunch, _] = hd(poll.questions).options
 
     {:ok, presenter, html} = live(conn, ~p"/present/#{poll.presenter_token}")
-    assert html =~ poll.code
     assert html =~ "0 votes"
 
     {:ok, audience, html} = live(build_conn(), ~p"/p/#{poll.code}")
     refute html =~ ~s(id="total")
-    assert eventually(fn -> render(presenter) =~ "1 watching now" end)
+    assert eventually(fn -> render(presenter) =~ "1 watching" end)
 
     html = audience |> element("#option-#{lunch.id}") |> render_click()
-    assert html =~ "Your vote is in"
+    assert html =~ "Your answer is in"
     assert html =~ "1 vote"
 
     assert render(presenter) =~ "1 vote"
-    assert presenter |> element("#result-#{lunch.id} .count") |> render() =~ "1 (100%)"
+    assert presenter |> element("#result-#{lunch.id} .count") |> render() =~ "100%"
   end
 
   test "the same browser keeps one vote across reloads", %{conn: conn} do
-    poll = poll_fixture()
-    [lunch, dinner] = poll.options
+    poll = session_fixture()
+    [q] = poll.questions
+    [lunch, dinner] = q.options
     conn = get(conn, ~p"/p/#{poll.code}")
 
     {:ok, view, _} = live(conn)
     view |> element("#option-#{lunch.id}") |> render_click()
 
     {:ok, again, html} = live(recycle(conn), ~p"/p/#{poll.code}")
-    assert html =~ "Your vote is in"
+    assert html =~ "Your answer is in"
     again |> element("#option-#{dinner.id}") |> render_click()
 
-    assert %{total: 1} = Polls.results(poll)
+    assert %{total: 1} = Polls.results(q)
   end
 
-  test "closing the poll stops voting for everyone watching", %{conn: conn} do
-    poll = poll_fixture()
+  test "the audience follows the presenter through the deck", %{conn: conn} do
+    poll =
+      session_fixture([
+        %{kind: :choice, prompt: "Lunch or dinner?", options: ["Lunch", "Dinner"]},
+        %{kind: :scale, prompt: "How was the week?"},
+        %{kind: :words, prompt: "One word for Monday?"}
+      ])
+
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+    {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
+
+    presenter |> element("#next") |> render_click()
+    assert render(audience) =~ "How was the week?"
+    html = audience |> element("#rate-4") |> render_click()
+    assert html =~ "1 rating"
+    assert render(presenter) =~ "1 rating"
+
+    render_keydown(presenter, "key", %{"key" => "ArrowRight"})
+    assert render(audience) =~ "One word for Monday?"
+    audience |> form("#word-form", text: "Rested") |> render_submit()
+    assert has_element?(presenter, "#cloud", "rested")
+
+    render_keydown(presenter, "key", %{"key" => "ArrowLeft"})
+    assert render(audience) =~ "How was the week?"
+  end
+
+  test "closing a question stops answers for everyone watching", %{conn: conn} do
+    poll = session_fixture()
     {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
     {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
 
     presenter |> element("#close") |> render_click()
-    assert render(audience) =~ "Voting has closed"
+    assert render(audience) =~ "Answers are closed for this question"
     refute has_element?(audience, "#choices")
 
     presenter |> element("#reopen") |> render_click()
     assert has_element?(audience, "#choices")
   end
 
-  test "clearing votes asks first", %{conn: conn} do
-    poll = poll_fixture()
-    :ok = Polls.vote(poll, "ana", hd(poll.options).id)
+  test "the presenter can hide results on phones", %{conn: conn} do
+    poll = session_fixture()
+    [lunch, _] = hd(poll.questions).options
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+    {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
+
+    presenter |> element("#toggle-results") |> render_click()
+    html = audience |> element("#option-#{lunch.id}") |> render_click()
+    assert html =~ "Results are on the main screen"
+    refute html =~ ~s(id="total")
+  end
+
+  test "clearing answers asks first", %{conn: conn} do
+    poll = session_fixture()
+    [q] = poll.questions
+    :ok = Polls.respond(q, "ana", hd(q.options).id)
     {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
 
-    assert presenter |> element("#reset") |> render_click() =~
-             "This removes every vote (1 so far)"
-
+    assert presenter |> element("#reset") |> render_click() =~ "Remove all 1 answers?"
     presenter |> element("#confirm-reset") |> render_click()
     assert render(presenter) =~ "0 votes"
+  end
+
+  test "the presenter adds and edits questions", %{conn: conn} do
+    {:ok, poll} = Polls.create_session(%{"title" => "Empty"}, "blank")
+    {:ok, presenter, html} = live(conn, ~p"/present/#{poll.presenter_token}")
+    assert html =~ "Add your first question"
+
+    {:ok, audience, html} = live(build_conn(), ~p"/p/#{poll.code}")
+    assert html =~ "Waiting for the first question"
+
+    presenter |> element("#add-question") |> render_click()
+
+    assert presenter
+           |> form("#question-form",
+             question: %{kind: "choice", prompt: "Tea or coffee?", options_text: "Tea"}
+           )
+           |> render_submit() =~ "add at least two options"
+
+    presenter
+    |> form("#question-form",
+      question: %{kind: "choice", prompt: "Tea or coffee?", options_text: "Tea\nCoffee"}
+    )
+    |> render_submit()
+
+    assert render(presenter) =~ "Question added"
+    assert render(audience) =~ "Tea or coffee?"
+
+    [q] = Polls.load(poll.id).questions
+    presenter |> element("#edit-#{q.id}") |> render_click()
+
+    presenter
+    |> form("#question-form", question: %{kind: "words", prompt: "Your favourite drink?"})
+    |> render_submit()
+
+    assert render(audience) =~ "Your favourite drink?"
+    assert has_element?(audience, "#word-form")
+  end
+
+  test "audience Q&A: ask, upvote, and the presenter marks it answered", %{conn: conn} do
+    poll = session_fixture()
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+    {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
+
+    audience |> element("#tab-qa") |> render_click()
+
+    audience
+    |> form("#ask-form", ask: %{body: "Will there be pizza?", name: "Ana"})
+    |> render_submit()
+
+    [ask] = Polls.list_asks(poll, nil)
+    assert has_element?(presenter, "#ask-#{ask.id}", "Will there be pizza?")
+
+    audience |> element("#ask-#{ask.id} .upvote") |> render_click()
+    assert has_element?(presenter, "#ask-#{ask.id}", "▲ 1")
+
+    presenter |> element("#ask-#{ask.id} button", "Mark answered") |> render_click()
+    assert has_element?(audience, "#ask-#{ask.id}", "Answered")
+  end
+
+  test "reactions float up on the presenter's screen", %{conn: conn} do
+    poll = session_fixture()
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+    {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
+
+    audience |> element("#reactions-bar button[phx-value-emoji='🎉']") |> render_click()
+    assert eventually(fn -> has_element?(presenter, "#reactions .float", "🎉") end)
+  end
+
+  test "the presenter exports results as CSV", %{conn: conn} do
+    poll = session_fixture()
+    [q] = poll.questions
+    :ok = Polls.respond(q, "ana", hd(q.options).id)
+    {:ok, _} = Polls.ask(poll, "ana", %{"body" => "=HYPERLINK(1) is this safe?"})
+
+    conn = get(conn, ~p"/present/#{poll.presenter_token}/export.csv")
+    assert response_content_type(conn, :csv) =~ "text/csv"
+    body = response(conn, 200)
+    assert body =~ ~s("Lunch or dinner?","choice","Lunch","1","100%")
+    assert body =~ ~s{"'=HYPERLINK(1) is this safe?"}
+
+    assert get(build_conn(), "/present/not-a-token/export.csv").status == 404
   end
 
   test "unknown codes and tokens go back home", %{conn: conn} do

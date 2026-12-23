@@ -42,6 +42,7 @@ if config_env() == :prod do
     socket_options: if(System.get_env("ECTO_IPV6") in ~w(true 1), do: [:inet6], else: [])
 
   config :livepoll, :demo, System.get_env("LIVEPOLL_DEMO") in ~w(true 1)
+  config :livepoll, :demo_crowd, System.get_env("LIVEPOLL_CROWD", "1") in ~w(true 1)
 
   secret_key_base =
     System.get_env("SECRET_KEY_BASE") ||

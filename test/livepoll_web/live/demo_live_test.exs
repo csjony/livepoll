@@ -9,14 +9,15 @@ defmodule LivepollWeb.DemoLiveTest do
     :ok
   end
 
-  test "the home page links to the demo poll in demo mode", %{conn: conn} do
+  test "the home page links to the demo session in demo mode", %{conn: conn} do
     Livepoll.Demo.reset()
     {:ok, view, _html} = live(conn, ~p"/")
     assert has_element?(view, "#demo a[href='/present/demo-presenter-screen']")
     assert has_element?(view, "#demo a[href='/p/TEAM24']")
 
-    {:ok, _presenter, html} = live(conn, ~p"/present/demo-presenter-screen")
+    {:ok, presenter, html} = live(conn, ~p"/present/demo-presenter-screen")
     assert html =~ "Which day suits the team offsite?"
-    assert html =~ "9 votes"
+    assert html =~ "28 votes"
+    assert has_element?(presenter, "#qa-panel", "Will the offsite be remote-friendly")
   end
 end

@@ -25,15 +25,24 @@ defmodule Livepoll.DataCase do
     end)
   end
 
-  def poll_fixture(attrs \\ %{}) do
-    {:ok, poll} =
-      attrs
-      |> Enum.into(%{
-        "question" => "Lunch or dinner?",
-        "options" => %{"0" => %{"label" => "Lunch"}, "1" => %{"label" => "Dinner"}}
-      })
-      |> Livepoll.Polls.create_poll()
+  @doc """
+  A session with the given questions (by default one multiple-choice question,
+  "Lunch or dinner?"), the first one on screen.
+  """
+  def session_fixture(
+        questions \\ [%{kind: :choice, prompt: "Lunch or dinner?", options: ["Lunch", "Dinner"]}]
+      ) do
+    {:ok, poll} = Livepoll.Polls.create_session(%{"title" => "Team sync"}, "blank")
 
-    Livepoll.Repo.preload(poll, :options, force: true)
+    for {q, i} <- Enum.with_index(questions), do: Livepoll.Polls.insert_question!(poll, q, i)
+
+    case Livepoll.Polls.load(poll.id) do
+      %{questions: [first | _]} = poll ->
+        {:ok, poll} = Livepoll.Polls.go_to(poll, first.id)
+        poll
+
+      poll ->
+        poll
+    end
   end
 end

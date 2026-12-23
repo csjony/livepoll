@@ -8,7 +8,7 @@ defmodule LivepollWeb.ConnCase do
       import Plug.Conn
       import Phoenix.ConnTest
       import Phoenix.LiveViewTest
-      import Livepoll.DataCase, only: [poll_fixture: 0, poll_fixture: 1]
+      import Livepoll.DataCase, only: [session_fixture: 0, session_fixture: 1]
     end
   end
 

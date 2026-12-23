@@ -28,5 +28,6 @@ defmodule LivepollWeb.Router do
 
   scope "/", LivepollWeb do
     get "/healthz", HealthController, :show
+    get "/present/:token/export.csv", ExportController, :show
   end
 end
