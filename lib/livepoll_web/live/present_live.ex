@@ -45,6 +45,7 @@ defmodule LivepollWeb.PresentLive do
   def render(assigns) do
     ~H"""
     <div class="present" id="present" phx-window-keydown="key">
+      <.flash_group flash={@flash} />
       <header class="pbar">
         <.link navigate={~p"/"} class="brand" title="Livepoll home"><span class="logo">L</span></.link>
         <div class="ptitle">

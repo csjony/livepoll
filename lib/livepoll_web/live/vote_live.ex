@@ -95,7 +95,7 @@ defmodule LivepollWeb.VoteLive do
                 :for={o <- @question.options}
                 id={"option-#{o.id}"}
                 phx-click="answer"
-                phx-value-value={o.id}
+                phx-value-pick={o.id}
                 class={["choice", @mine == o.id && "chosen"]}
                 disabled={@mine != nil and not @question.allow_change}
                 aria-pressed={to_string(@mine == o.id)}
@@ -110,7 +110,7 @@ defmodule LivepollWeb.VoteLive do
                   :for={v <- 1..5}
                   id={"rate-#{v}"}
                   phx-click="answer"
-                  phx-value-value={v}
+                  phx-value-pick={v}
                   class={["rate", @mine == v && "chosen"]}
                   disabled={@mine != nil and not @question.allow_change}
                   aria-pressed={to_string(@mine == v)}
@@ -226,7 +226,7 @@ defmodule LivepollWeb.VoteLive do
   def handle_event("tab", %{"tab" => tab}, socket),
     do: {:noreply, assign(socket, tab: if(tab == "qa", do: :qa, else: :poll))}
 
-  def handle_event("answer", %{"value" => value}, socket) do
+  def handle_event("answer", %{"pick" => value}, socket) do
     %{question: question, voter_id: voter_id} = socket.assigns
 
     with {n, ""} <- Integer.parse(value),
