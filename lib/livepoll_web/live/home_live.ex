@@ -66,7 +66,9 @@ defmodule LivepollWeb.HomeLive do
 
       <section class="card start" id="start">
         <h2>Start a session</h2>
-        <p class="muted">No account needed. You get a join code for the room and a private presenter link.</p>
+        <p class="muted">
+          No account needed. You get a join code for the room and a private presenter link.
+        </p>
         <.form for={@form} id="session-form" phx-change="validate" phx-submit="create">
           <.input
             field={@form[:title]}

@@ -133,7 +133,11 @@ defmodule LivepollWeb.CoreComponents do
         <span>average out of 5</span>
       </div>
       <div class="cols">
-        <div :for={l <- @results.levels} class={["col", @mine == l.value && "mine"]} id={"level-#{l.value}"}>
+        <div
+          :for={l <- @results.levels}
+          class={["col", @mine == l.value && "mine"]}
+          id={"level-#{l.value}"}
+        >
           <span class="n">{l.votes}</span>
           <span class="colbar"><span style={"height: #{max(l.percent, 2)}%"}></span></span>
           <span class="v">{l.value}</span>
@@ -148,7 +152,9 @@ defmodule LivepollWeb.CoreComponents do
     ~H"""
     <div class={["cloud", @big && "big"]} id="cloud" aria-label="Word cloud">
       <span :for={w <- @results.words} class={"w s#{w.size}"} title={"#{w.count}"}>{w.text}</span>
-      <p :if={@results.words == []} class="muted">No words yet. They appear here as people send them.</p>
+      <p :if={@results.words == []} class="muted">
+        No words yet. They appear here as people send them.
+      </p>
     </div>
     <p class="total" id="total">{@results.total} {plural(@results.total, "person", "people")}</p>
     """

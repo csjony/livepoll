@@ -192,7 +192,9 @@ defmodule LivepollWeb.PresentLive do
 
         <aside class="qa-panel" id="qa-panel">
           <div class="panel-head">
-            <h2>Audience Q&amp;A <span class="pill">{Enum.count(@asks, &(&1.status == :open))}</span></h2>
+            <h2>
+              Audience Q&amp;A <span class="pill">{Enum.count(@asks, &(&1.status == :open))}</span>
+            </h2>
             <button phx-click="toggle_qa" class="link small" id="toggle-qa">
               {if @poll.qa_enabled, do: "Turn off", else: "Turn on"}
             </button>

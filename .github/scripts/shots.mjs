@@ -8,6 +8,8 @@ const browser = await chromium.launch();
 const errors = [];
 const watch = (p) => p.on('pageerror', (e) => errors.push(e.message));
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+// A click before the LiveView socket joins is lost, so wait for it.
+const connected = (p) => p.locator('[data-phx-main].phx-connected').waitFor();
 
 const home = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
 watch(home);
@@ -18,11 +20,13 @@ await home.screenshot({ path: `${out}/home.png` });
 const presenter = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 watch(presenter);
 await presenter.goto(`${base}present/demo-presenter-screen`);
+await connected(presenter);
 await presenter.getByText('28 votes').waitFor();
 
 const phone = await browser.newPage({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 watch(phone);
 await phone.goto(`${base}p/TEAM24`);
+await connected(phone);
 await phone.getByRole('button', { name: 'Friday' }).click();
 await phone.getByText('Your answer is in').waitFor();
 await phone.screenshot({ path: `${out}/phone.png` });

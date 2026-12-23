@@ -182,7 +182,11 @@ defmodule LivepollWeb.VoteLive do
 
           <p :if={@asks == []} class="muted">No questions yet. Be the first.</p>
           <ul class="asks">
-            <li :for={a <- @asks} id={"ask-#{a.id}"} class={["ask", a.status == :answered && "answered"]}>
+            <li
+              :for={a <- @asks}
+              id={"ask-#{a.id}"}
+              class={["ask", a.status == :answered && "answered"]}
+            >
               <button
                 class={["upvote", a.voted && "voted"]}
                 phx-click="upvote"
