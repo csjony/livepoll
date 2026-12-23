@@ -47,6 +47,13 @@ if config_env() == :prod do
     System.get_env("SECRET_KEY_BASE") ||
       raise "SECRET_KEY_BASE is missing; generate one with: mix phx.gen.secret"
 
+  # Phoenix needs at least 64 bytes. Hosts such as Render generate shorter random
+  # values, so a short one is stretched with SHA-512 (deterministic, keeps sessions valid).
+  secret_key_base =
+    if byte_size(secret_key_base) < 64,
+      do: :crypto.hash(:sha512, secret_key_base) |> Base.encode64(),
+      else: secret_key_base
+
   # Render sets RENDER_EXTERNAL_HOSTNAME; LiveView's websocket checks the origin against it.
   host = System.get_env("PHX_HOST") || System.get_env("RENDER_EXTERNAL_HOSTNAME") || "localhost"
   port = String.to_integer(System.get_env("PORT", "4000"))
