@@ -1,14 +1,46 @@
+<div align="center">
+
 # Livepoll
 
-Livepoll runs live sessions for meetings, classes and talks: multiple-choice polls, 1 to 5 ratings, word clouds and audience Q&A. The presenter puts a six-letter code on the screen, people join from their phones, and every answer, upvote and reaction reaches every screen in milliseconds over Phoenix LiveView. No accounts, no app to install, no page refreshes.
+**Live audience polls, ratings, word clouds and Q&A in Elixir and Phoenix LiveView: every vote reaches every screen in milliseconds.**
 
-- **Elixir and Phoenix 1.8** with **LiveView** for every page (server-rendered, live over a WebSocket)
-- **PostgreSQL** through Ecto, with unique indexes and upserts that keep one answer per person
-- **Phoenix PubSub and Presence** for live results and a "watching" count that work across a cluster
-- A **GenServer** that plays a small made-up audience in the public demo
-- No JavaScript build step: the browser loads the Phoenix and LiveView clients as ES modules straight from the packages
+<p><a href="https://livepoll-demo.onrender.com/"><img alt="Live app" src="https://img.shields.io/badge/Live%20app-open-0f766e?style=for-the-badge"></a>
+<a href="https://csjony.github.io/livepoll/"><img alt="Demo site" src="https://img.shields.io/badge/Demo%20site-see%20it%20run-1e293b?style=for-the-badge"></a></p>
 
-> Portfolio project, built with AI-assisted engineering.
+<p><a href="https://github.com/csjony/livepoll/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/livepoll/actions/workflows/ci.yml/badge.svg"></a>
+<a href="https://github.com/csjony/livepoll/actions/workflows/pages.yml"><img alt="Demo site build" src="https://github.com/csjony/livepoll/actions/workflows/pages.yml/badge.svg"></a><br>
+<img alt="Elixir" src="https://img.shields.io/badge/Elixir-4B275F?style=flat-square&logo=elixir&logoColor=white">
+<img alt="Phoenix 1.8" src="https://img.shields.io/badge/Phoenix%201.8-FD4F00?style=flat-square&logo=phoenixframework&logoColor=white">
+<img alt="LiveView" src="https://img.shields.io/badge/LiveView-FD4F00?style=flat-square">
+<img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+<img alt="license MIT" src="https://img.shields.io/badge/license%20MIT-64748b?style=flat-square"></p>
+
+</div>
+
+> Portfolio project, built with AI-assisted engineering. I designed it, reviewed every file and can walk through any part of it.
+
+![Livepoll walkthrough: the presenter screen and phones voting, word cloud, ratings, Q&A and the editor](docs/walkthrough.gif)
+
+The live app runs on a free server that sleeps when idle, so the first visit can take about a minute; the data is made up and resets when it restarts. The demo site opens instantly: screenshots CI takes of the running app on every push.
+
+## For reviewers
+
+**What it shows, in 30 seconds**
+
+- Real-time without a JavaScript build: LiveView pages, PubSub broadcasts and Presence for the 'watching' count, all of which work across a cluster.
+- Data integrity under load: unique indexes and upserts keep one answer per person, however fast they tap.
+- OTP in practice: a GenServer plays a made-up audience in the public demo.
+- LiveView tests that drive the presenter and voter pages.
+
+**Code worth reading**
+
+| File | Why |
+| --- | --- |
+| [`lib/livepoll/polls.ex`](lib/livepoll/polls.ex) | The context: sessions, answers, upserts and PubSub broadcasts |
+| [`lib/livepoll_web/live/present_live.ex`](lib/livepoll_web/live/present_live.ex) | The presenter screen and its live updates |
+| [`lib/livepoll_web/live/vote_live.ex`](lib/livepoll_web/live/vote_live.ex) | The phone voting page |
+| [`lib/livepoll/demo/crowd.ex`](lib/livepoll/demo/crowd.ex) | A GenServer that plays the demo audience |
+| [`test/livepoll/polls_test.exs`](test/livepoll/polls_test.exs) | Tests for the context |
 
 ## Demo
 
