@@ -17,7 +17,7 @@
 
 </div>
 
-> Portfolio project, built with AI-assisted engineering..
+> Portfolio project, built with AI-assisted engineering.
 
 ![Livepoll walkthrough: the presenter screen and phones voting, word cloud, ratings, Q&A and the editor](docs/walkthrough.gif)
 
