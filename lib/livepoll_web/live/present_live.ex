@@ -27,7 +27,7 @@ defmodule LivepollWeb.PresentLive do
          |> assign(
            page_title: "Presenting: " <> poll.title,
            poll: poll,
-           join_host: URI.parse(url(~p"/")).host,
+           join_host: Application.get_env(:livepoll, :join_host) || URI.parse(url(~p"/")).host,
            watching: watching(poll),
            counts: Polls.response_counts(poll),
            editing: nil,

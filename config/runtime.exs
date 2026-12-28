@@ -61,6 +61,10 @@ if config_env() == :prod do
 
   config :livepoll, :dns_cluster_query, System.get_env("DNS_CLUSTER_QUERY")
 
+  # The address shown on the presenter screen, when people join somewhere other than this host
+  # (CI's screenshots run on localhost but show the public demo's address).
+  config :livepoll, :join_host, System.get_env("JOIN_HOST")
+
   config :livepoll, LivepollWeb.Endpoint,
     url: [host: host, port: 443, scheme: "https"],
     http: [ip: {0, 0, 0, 0, 0, 0, 0, 0}, port: port],
