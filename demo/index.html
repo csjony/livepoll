@@ -6,6 +6,19 @@
 <title>Livepoll: live polls, word clouds and Q&amp;A with Phoenix LiveView</title>
 <meta name="description" content="Livepoll runs live sessions for meetings and talks: polls, ratings, word clouds and audience Q&amp;A, answered from phones and shown on the big screen the moment they land. Elixir, Phoenix LiveView, PostgreSQL.">
 <link rel="stylesheet" href="demo.css">
+<style>
+  /* gallery */
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; display: block; border-radius: 10px; border: 1px solid #e5e7eb; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+  .shots figure.wide { grid-column: 1 / -1; }
+  .shots figure.wide img { aspect-ratio: auto; }
+  .shots a { display: block; }
+  .shots a:hover img { border-color: #2563eb; }
+  .shots .phones-head { grid-column: 1 / -1; margin: 10px 0 0; font-size: 15px; }
+  .shots .phones { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 240px)); gap: 16px; }
+  .shots .phones img { aspect-ratio: auto; }
+</style>
 </head>
 <body>
 <header class="top"><div class="wrap">
@@ -21,15 +34,19 @@
     <div class="chips"><span class="chip">Elixir 1.19</span><span class="chip">Phoenix 1.8</span><span class="chip">LiveView</span><span class="chip">PubSub + Presence</span><span class="chip">GenServer</span><span class="chip">PostgreSQL</span><span class="chip">ExUnit</span></div>
   </section>
   <section>
+    <p class="muted" style="margin:0 0 12px">Captured by CI on every push. Click any picture for full size.</p>
     <div class="shots">
-      <figure><img src="shots/presenter.png" alt="The presenter console: the deck, live results, audience Q&amp;A and reactions"><figcaption>The presenter console: the deck, live results, audience Q&amp;A and reactions from the room</figcaption></figure>
-      <figure><img src="shots/phone.png" alt="Answering on a phone" style="max-width:300px"><figcaption>Answering from a phone</figcaption></figure>
-      <figure><img src="shots/cloud.png" alt="A live word cloud"><figcaption>Word clouds grow as people send words</figcaption></figure>
-      <figure><img src="shots/phone-words.png" alt="Sending a word from a phone" style="max-width:300px"><figcaption>Up to three words each</figcaption></figure>
-      <figure><img src="shots/rating.png" alt="A 1 to 5 rating with its average"><figcaption>Ratings show the average and the spread</figcaption></figure>
-      <figure><img src="shots/phone-qa.png" alt="Audience Q&amp;A on a phone" style="max-width:300px"><figcaption>Ask the speaker and upvote other questions</figcaption></figure>
-      <figure><img src="shots/editor.png" alt="Adding a question while presenting"><figcaption>Add and edit questions while presenting</figcaption></figure>
-      <figure><img src="shots/home.png" alt="Starting a session from a template"><figcaption>Start from a template, no account needed</figcaption></figure>
+      <figure class="wide"><a href="shots/presenter.png" title="Open full size"><img src="shots/presenter.png" alt="The presenter console: the deck, live results, audience Q&amp;A and reactions" loading="lazy"></a><figcaption>The presenter console: the deck, live results, audience Q&amp;A and reactions from the room</figcaption></figure>
+      <figure><a href="shots/cloud.png" title="Open full size"><img src="shots/cloud.png" alt="A live word cloud" loading="lazy"></a><figcaption>Word clouds grow as people send words</figcaption></figure>
+      <figure><a href="shots/rating.png" title="Open full size"><img src="shots/rating.png" alt="A 1 to 5 rating with its average" loading="lazy"></a><figcaption>Ratings show the average and the spread</figcaption></figure>
+      <figure><a href="shots/editor.png" title="Open full size"><img src="shots/editor.png" alt="Adding a question while presenting" loading="lazy"></a><figcaption>Add and edit questions while presenting</figcaption></figure>
+      <figure><a href="shots/home.png" title="Open full size"><img src="shots/home.png" alt="Starting a session from a template" loading="lazy"></a><figcaption>Start from a template, no account needed</figcaption></figure>
+      <h3 class="phones-head">On a phone</h3>
+      <div class="phones">
+        <figure><a href="shots/phone.png" title="Open full size"><img src="shots/phone.png" alt="Answering on a phone" loading="lazy"></a><figcaption>Answering from a phone</figcaption></figure>
+        <figure><a href="shots/phone-words.png" title="Open full size"><img src="shots/phone-words.png" alt="Sending a word from a phone" loading="lazy"></a><figcaption>Up to three words each</figcaption></figure>
+        <figure><a href="shots/phone-qa.png" title="Open full size"><img src="shots/phone-qa.png" alt="Audience Q&amp;A on a phone" loading="lazy"></a><figcaption>Ask the speaker and upvote other questions</figcaption></figure>
+      </div>
     </div>
   </section>
 </main>
