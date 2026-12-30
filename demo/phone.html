@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Join the session · Livepoll</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="embed.css">
+<script>if (/embed/.test(location.search)) document.documentElement.classList.add('embed', 'phone');</script>
+</head>
+<body>
+<div class="demo-banner">A copy of the app in your browser. The company, its people and their answers are made up. <a href="./">Back to the hall</a></div>
+<div id="root"></div>
+<script type="module">
+  import { phone, crowd } from './room.js';
+  const embed = /embed/.test(location.search);
+  phone(document.getElementById('root'));
+  if (!embed && !/still/.test(location.search)) crowd();
+</script>
+</body>
+</html>

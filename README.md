@@ -4,7 +4,7 @@
 
 **Live audience polls, ratings, word clouds and Q&A in Elixir and Phoenix LiveView: every vote reaches every screen in milliseconds.**
 
-<p><a href="https://csjony.github.io/livepoll/"><img alt="Tour: opens now" src="https://img.shields.io/badge/Tour-opens%20now-0f766e?style=for-the-badge"></a>
+<p><a href="https://csjony.github.io/livepoll/"><img alt="Demo: opens now" src="https://img.shields.io/badge/Demo-opens%20now-0f766e?style=for-the-badge"></a>
 <a href="https://livepoll-demo.onrender.com/"><img alt="Live app: may take a minute to wake" src="https://img.shields.io/badge/Live%20app-may%20take%20a%20minute%20to%20wake-1e293b?style=for-the-badge"></a></p>
 
 <p><a href="https://github.com/csjony/livepoll/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/csjony/livepoll/actions/workflows/ci.yml/badge.svg"></a>
@@ -19,9 +19,9 @@
 
 > Portfolio project, built with AI-assisted engineering.
 
-![Livepoll walkthrough: the presenter screen and phones voting, word cloud, ratings, Q&A and the editor](docs/walkthrough.gif)
+![A hall with a big screen and a phone: a vote moves the bars, a word joins the cloud, a new question gets answers](docs/walkthrough.gif)
 
-The live app runs on a free server that sleeps when idle, so the first visit can take about a minute; the data is made up and resets when it restarts. The demo site opens instantly: screenshots CI takes of the running app on every push.
+The demo opens at once: it plays the app's screens in your browser with a made-up audience of 40. The live app runs on a free server that sleeps when idle, so its first visit can take about a minute.
 
 ## For reviewers
 
@@ -44,11 +44,13 @@ The live app runs on a free server that sleeps when idle, so the first visit can
 
 ## Demo
 
-**[Open the live app](https://livepoll-demo.onrender.com/)**: runs on a free server that sleeps when idle, so the first visit can take about a minute. It opens on a made-up company all-hands; open the presenter screen, then join from your phone with code `TEAM24`. The data resets when the server restarts.
+**[Open the hall](https://csjony.github.io/livepoll/)**: a big screen, a phone and forty seats. Vote on the phone and the screen moves; write your own question and the room answers it. It opens on a made-up company all-hands, and you can switch to a team retro or a workshop.
 
-**[See Livepoll in action](https://csjony.github.io/livepoll/)**: screenshots taken on every push, with a phone answering and the presenter screen updating.
+This page needs no server. [`demo/room.js`](demo/room.js) plays the same rules and the same markup in the browser, and [a check in CI](.github/scripts/hall.mjs) opens it next to the real server and compares the deck, the results and the Q&A word for word.
 
-[![The presenter console with live results, audience Q&A and reactions](https://csjony.github.io/livepoll/shots/presenter.png)](https://csjony.github.io/livepoll/)
+**[Open the live app](https://livepoll-demo.onrender.com/)**: the Elixir server itself, between real phones. Open the presenter screen, then join from your phone with code `TEAM24`. The data resets when the server restarts.
+
+[![The hall: a vote from the phone lands on the big screen](https://csjony.github.io/livepoll/shots/hall.png)](https://csjony.github.io/livepoll/)
 
 ## What it does
 
@@ -123,6 +125,7 @@ lib/livepoll/demo/crowd.ex     the demo's made-up audience
 lib/livepoll_web/live/         HomeLive, VoteLive (audience), PresentLive (presenter)
 lib/livepoll_web/controllers/  CSV export, health check
 priv/repo/migrations/          tables, unique indexes, and the move from polls to sessions
+demo/                          the page that opens without the server
 test/                          context and LiveView tests
 ```
 

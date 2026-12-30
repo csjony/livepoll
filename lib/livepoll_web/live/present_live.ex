@@ -66,7 +66,8 @@ defmodule LivepollWeb.PresentLive do
           phx-click={JS.toggle_class("focus", to: "#present")}
           title="Hide the side panels"
         >
-          Focus view
+          <span class="when-open">Focus view</span>
+          <span class="when-focus">Show deck and Q&amp;A</span>
         </button>
       </header>
 
@@ -121,7 +122,7 @@ defmodule LivepollWeb.PresentLive do
           </button>
         </aside>
 
-        <section class="stage" id="stage">
+        <main class="stage" id="stage">
           <div :if={is_nil(@question)} class="empty-stage" id="empty-stage">
             <h2>Add your first question</h2>
             <p class="muted">
@@ -189,7 +190,7 @@ defmodule LivepollWeb.PresentLive do
               {r.emoji}
             </span>
           </div>
-        </section>
+        </main>
 
         <aside class="qa-panel" id="qa-panel">
           <div class="panel-head">
