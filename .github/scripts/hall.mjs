@@ -28,6 +28,8 @@ if (server !== '-') {
   await copy.getByText('Question 1 of 4').waitFor();
   await real.getByText('Question 1 of 4').waitFor();
   assert.equal(await words(copy, '.stage-inner'), await words(real, '.stage-inner'), 'ratings');
+  await real.locator('.deck-main').nth(1).click(); // as it was, for the pictures taken next
+  await real.getByText('Question 2 of 4').waitFor();
   console.log('the browser copy shows the same session as the server');
   await real.close();
   await copy.close();
