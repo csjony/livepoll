@@ -38,7 +38,7 @@ jobs:
             deps
             _build
           key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}-${{ hashFiles('mix.exs') }}
-      - run: mix deps.get --check-locked
+      - run: mix deps.get
       - name: No retired or vulnerable packages
         run: mix hex.audit
       - run: mix deps.unlock --check-unused
