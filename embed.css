@@ -1,0 +1,42 @@
+/* What changes when the app's screens stand on the wall and in the hand instead of filling a window. */
+.embed .demo-banner { display: none; }
+.embed.screen .present { min-height: 100vh; }
+.embed.screen .pbar { padding: .55rem 1.1rem; gap: .8rem; flex-wrap: nowrap; }
+.embed.screen .ptitle { min-width: 0; }
+.embed.screen .session-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; }
+.embed.screen .joinbox { white-space: nowrap; padding: .3rem .8rem; }
+.embed.screen #export, .embed.screen #open-settings { display: none; }
+.embed.screen .present:not(.focus) #export, .embed.screen .present:not(.focus) #open-settings { display: inline-flex; }
+.embed.screen .stage { padding: 1.3rem 2rem 1.1rem; }
+.embed.screen .stage h1 { font-size: clamp(1.4rem, 3.4vw, 2.3rem); margin-bottom: .8rem; }
+.embed.screen .stage-controls { margin-top: .9rem; }
+.embed.screen .stage-controls button { font-size: .85rem; padding: .4rem .8rem; }
+.embed.screen .scale-result.big .cols { height: 13rem; }
+.embed.screen .cloud.big { min-height: 12rem; padding: .4rem; }
+.embed.screen .cloud.big .s5 { font-size: 3.4rem; } .embed.screen .cloud.big .s4 { font-size: 2.6rem; }
+.embed.screen .cloud.big .s3 { font-size: 2rem; } .embed.screen .cloud.big .s2 { font-size: 1.5rem; } .embed.screen .cloud.big .s1 { font-size: 1.1rem; }
+.embed.screen .modal { padding: 1.1rem 1.5rem; } .embed.screen .modal .field { margin: .45rem 0; } .embed.screen .kinds { margin: .4rem 0; } .embed.screen .modal .field textarea { height: 6rem; } .embed.screen .modal-actions { bottom: -1.1rem; }
+.embed.phone body { scrollbar-width: none; }
+.embed.phone .aud-card h1 { font-size: 1.3rem; }
+.embed.phone .choice { padding: .75rem .9rem; font-size: 1rem; }
+.embed.phone .reactions-bar button { font-size: 1.2rem; padding: .25rem .45rem; }
+@media (max-width: 640px) {
+  .embed.screen .joinbox span:first-child, .embed.screen #focus, .embed.screen .mid-controls, .embed.screen .ptitle, .embed.screen .stage-head { display: none; }
+  .embed.screen .joinbox { margin-right: auto; font-size: .85rem; } .embed.screen .joinbox .code { font-size: 1.05rem; }
+  .embed.screen .pbar { padding: .4rem .8rem; }
+  .embed.screen .stage { padding: .7rem .9rem; } .embed.screen .stage-controls { margin-top: .6rem; }
+  .embed.screen .stage h1 { font-size: 1.2rem; margin-bottom: .5rem; }
+  .embed.screen .stage-results { padding: .5rem .9rem; border-radius: 14px; }
+  .embed.screen .bars.big .bar { margin: .35rem 0; } .embed.screen .bars.big .label { font-size: .95rem; }
+  .embed.screen .bars.big .track { height: 1.3rem; } .embed.screen .bars.big .count b { font-size: 1rem; }
+  .embed.screen .total { margin: 0; font-size: .8rem; }
+  .embed.screen .scale-result.big { gap: 1rem; margin: 0; } .embed.screen .scale-result.big .cols { height: 7rem; gap: .4rem; }
+  .embed.screen .avg { min-width: 4.6rem; } .embed.screen .scale-result.big .avg strong { font-size: 2.6rem; } .embed.screen .scale-result.big .col .v { font-size: .95rem; }
+  .embed.screen .cloud.big { min-height: 7rem; gap: .1rem .7rem; padding: .1rem; }
+  .embed.screen .cloud.big .s5 { font-size: 1.7rem; } .embed.screen .cloud.big .s4 { font-size: 1.4rem; }
+  .embed.screen .cloud.big .s3 { font-size: 1.15rem; } .embed.screen .cloud.big .s2 { font-size: .95rem; } .embed.screen .cloud.big .s1 { font-size: .85rem; }
+  .embed.screen .modal { padding: 1rem; } .embed.screen .kinds { grid-template-columns: repeat(3, 1fr); gap: .3rem; } .embed.screen .kind-card { padding: .45rem; } .embed.screen .kind-card small { display: none; } .embed.screen .kind-card strong { font-size: .75rem; }
+  .embed.screen .modal-backdrop { padding: 0; place-items: start; } .embed.screen .modal { max-height: 100vh; min-height: 100vh; border-radius: 0; width: 100%; }
+  .embed.screen .modal h2 { font-size: 1.1rem; } .embed.screen .field { margin: .4rem 0; } .embed.screen .modal .field textarea { height: 5rem; } .embed.screen .modal .hint { display: none; }
+}
+.embed.phone .top, .embed.phone .aud-title { display: none; } .embed.phone .aud-main { padding: .7rem .8rem; } .embed.phone .aud-card { padding: 1.1rem 1.2rem; }

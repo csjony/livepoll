@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>The big screen · Livepoll</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="embed.css">
+<script>if (/embed/.test(location.search)) document.documentElement.classList.add('embed', 'screen');</script>
+</head>
+<body>
+<aside class="demo-banner" aria-label="About this demo">A copy of the app in your browser. The company, its people and their answers are made up. <a href="./">Back to the hall</a></aside>
+<div id="root"></div>
+<script type="module">
+  import { screen, crowd } from './room.js';
+  const embed = /embed/.test(location.search);
+  screen(document.getElementById('root'), { host: 'livepoll.example', focus: embed });
+  if (!embed && !/still/.test(location.search)) crowd();
+</script>
+</body>
+</html>

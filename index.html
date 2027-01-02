@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Livepoll: ask the room, watch the answers arrive</title>
+<meta name="description" content="Live polls, ratings, word clouds and audience Q&amp;A for meetings and talks. Answer on the phone and see it land on the big screen. Elixir, Phoenix LiveView, PostgreSQL.">
+<meta property="og:title" content="Livepoll: ask the room, watch the answers arrive">
+<meta property="og:description" content="Answer on the phone and see it land on the big screen. Polls, ratings, word clouds and Q&amp;A in Elixir and Phoenix LiveView.">
+<meta property="og:image" content="https://csjony.github.io/livepoll/shots/hall.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/familjen-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="hall.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./"><img src="favicon.svg" alt="" width="26" height="26"> Livepoll</a>
+  <nav><a id="live-link" href="https://livepoll-demo.onrender.com/">Live server</a><a href="https://github.com/csjony/livepoll">Source</a></nav>
+</header>
+<main>
+<div class="show">
+  <div class="intro">
+    <h1>Ask the room. Watch the answers arrive.</h1>
+    <p>You're in the audience of a made-up company meeting. Tap an answer on the phone and see it land on the big screen.</p>
+  </div>
+  <div class="hall">
+    <div class="wall">
+      <iframe id="screen" src="screen.html?embed" title="The big screen: the presenter's view with live results"></iframe>
+      <div class="seats" id="seats" aria-hidden="true"></div>
+    </div>
+    <div class="hand">
+      <iframe id="phone" src="phone.html?embed" title="Your phone: answer, ask a question, react"></iframe>
+    </div>
+  </div>
+  <div class="tries">
+    <button type="button" id="next"><b>Move on</b><span>Put the next question on the screen</span></button>
+    <button type="button" id="own"><b>Ask your own</b><span>Write a question and the room answers it</span></button>
+    <label class="pick"><b>Change the meeting</b><select id="session" aria-label="Change the meeting"></select></label>
+    <button type="button" id="over"><b>Start over</b><span>Back to the first votes</span></button>
+  </div>
+</div>
+<section class="about">
+  <div>
+    <h2>What is running here</h2>
+    <p>This page plays the app's own screens in your browser, with a made-up audience of 40, so it opens at once. Open <a href="screen.html" target="_blank" rel="noopener">the screen</a> and <a href="phone.html" target="_blank" rel="noopener">the phone</a> in two windows and they stay in step.</p>
+    <p>The <a id="live-link-2" href="https://livepoll-demo.onrender.com/">live server</a> does the same between real phones, over WebSockets. It is on a free plan and can take a minute to wake.</p>
+  </div>
+  <div>
+    <h2>What the server takes care of</h2>
+    <ul>
+      <li><b>One answer each.</b> A unique index in PostgreSQL decides, so double taps and second tabs count once. A test has 200 people answer at the same moment.</li>
+      <li><b>Every screen at once.</b> Phoenix PubSub sends each change to every open page, and LiveView redraws only what moved.</li>
+      <li><b>Private presenter link.</b> The room's code lets people answer. Running the session takes a separate secret link.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Read the code</h2>
+    <ul class="files">
+      <li><a href="https://github.com/csjony/livepoll/blob/main/lib/livepoll/polls.ex">polls.ex</a> the rules and the broadcasts</li>
+      <li><a href="https://github.com/csjony/livepoll/blob/main/lib/livepoll_web/live/present_live.ex">present_live.ex</a> the big screen</li>
+      <li><a href="https://github.com/csjony/livepoll/blob/main/lib/livepoll_web/live/vote_live.ex">vote_live.ex</a> the phone</li>
+      <li><a href="https://github.com/csjony/livepoll/tree/main/test">test/</a> what must stay true</li>
+    </ul>
+    <p class="stack">Elixir, Phoenix LiveView, PostgreSQL, ExUnit</p>
+  </div>
+</section>
+</main>
+<footer>A portfolio project by Md. Jamshedul Hoque, built with AI-assisted engineering. MIT licensed.</footer>
+<script type="module" src="hall.js"></script>
+</body>
+</html>
