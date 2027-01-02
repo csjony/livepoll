@@ -19,5 +19,6 @@ config :logger, :default_formatter,
   metadata: [:request_id]
 
 config :phoenix, :json_library, Jason
+config :phoenix, :filter_parameters, ["password", "secret", "token"]
 
 import_config "#{config_env()}.exs"

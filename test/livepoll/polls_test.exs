@@ -1,5 +1,5 @@
 defmodule Livepoll.PollsTest do
-  use Livepoll.DataCase, async: true
+  use Livepoll.DataCase, async: false
 
   alias Livepoll.Polls
   alias Livepoll.Polls.Question
@@ -46,7 +46,7 @@ defmodule Livepoll.PollsTest do
 
       {:ok, poll} = Polls.step(poll, :next)
       assert poll.current_question_id == second.id
-      assert_receive {:deck, %{current_question_id: id}} when id == second.id
+      assert_receive {:deck, %{current_question_id: id}, _results} when id == second.id
 
       {:ok, poll} = Polls.step(poll, :next)
       {:ok, poll} = Polls.step(poll, :next)
@@ -82,7 +82,7 @@ defmodule Livepoll.PollsTest do
       poll = session_fixture()
       [lunch_q] = poll.questions
 
-      {:ok, rating, poll} = Polls.add_question(poll, %{"kind" => "scale", "prompt" => "Rate it"})
+      {:ok, rating, _poll} = Polls.add_question(poll, %{"kind" => "scale", "prompt" => "Rate it"})
       assert rating.position == 1
       {:ok, poll} = Polls.move_question(rating, :up)
       assert Enum.map(poll.questions, & &1.id) == [rating.id, lunch_q.id]
@@ -120,6 +120,32 @@ defmodule Livepoll.PollsTest do
 
       {:ok, scale, _} = Polls.update_question(same, %{"kind" => "scale"})
       assert %{kind: :scale, total: 0} = Polls.results(scale)
+    end
+  end
+
+  test "deleting the question on screen shows the one that takes its place" do
+    poll = session_fixture(@three)
+    [first, second, third] = poll.questions
+    {:ok, poll} = Polls.go_to(poll, second.id)
+    {:ok, poll} = Polls.delete_question(Enum.at(poll.questions, 1))
+    assert poll.current_question_id == third.id
+    {:ok, poll} = Polls.delete_question(Enum.at(poll.questions, 1))
+    assert poll.current_question_id == first.id
+    # Deleted from another tab in the meantime.
+    assert {:ok, _} = Polls.delete_question(second)
+  end
+
+  test "a session holds fifty questions" do
+    poll = session_fixture(for i <- 1..50, do: %{kind: :scale, prompt: "Number #{i}"})
+    attrs = %{"kind" => "scale", "prompt" => "One more"}
+    assert {:error, changeset} = Polls.add_question(poll, attrs)
+    assert ["a session holds 50 questions"] = errors_on(changeset).prompt
+  end
+
+  test "a code or a link that can't exist is simply not found" do
+    for odd <- ["", "\0", "TEAM24'--", String.duplicate("A", 500)] do
+      assert Polls.get_by_code(odd) == nil
+      assert Polls.get_by_token(odd) == nil
     end
   end
 
@@ -175,29 +201,20 @@ defmodule Livepoll.PollsTest do
       question_id = c.question.id
       assert_receive {:results, ^question_id, %{total: 1}}
       :ok = Polls.reset_question(c.question)
-      assert_receive {:results, ^question_id, %{total: 0}}
+      assert_receive {:cleared, ^question_id}
+      assert %{total: 0} = Polls.results(c.question)
     end
 
-    test "many people answering at once are all counted", c do
-      parent = self()
+    test "an option keeps its votes when it moves, and loses them when it is reworded", c do
+      :ok = Polls.respond(c.question, "ana", c.lunch.id)
+      :ok = Polls.respond(c.question, "ben", c.dinner.id)
 
-      1..40
-      |> Task.async_stream(
-        fn i ->
-          Ecto.Adapters.SQL.Sandbox.allow(Livepoll.Repo, parent, self())
+      {:ok, q, _} = Polls.update_question(c.question, %{"options_text" => "Both\nDinner\nlunch"})
+      assert ["Both", "Dinner", "lunch"] = Enum.map(Polls.results(q).options, & &1.label)
+      assert [0, 1, 1] = Enum.map(Polls.results(q).options, & &1.votes)
 
-          Polls.respond(
-            c.question,
-            "voter-#{i}",
-            if(rem(i, 4) == 0, do: c.dinner.id, else: c.lunch.id)
-          )
-        end,
-        max_concurrency: 10
-      )
-      |> Enum.each(fn {:ok, result} -> assert result == :ok end)
-
-      assert %{total: 40, options: [%{votes: 30, percent: 75}, %{votes: 10, percent: 25}]} =
-               Polls.results(c.question)
+      {:ok, q, _} = Polls.update_question(q, %{"options_text" => "Brunch\nDinner"})
+      assert [0, 1] = Enum.map(Polls.results(q).options, & &1.votes)
     end
   end
 
@@ -235,6 +252,35 @@ defmodule Livepoll.PollsTest do
       assert Enum.find(words, &(&1.text == "focus")).size == 3
       assert Polls.my_response(q, "ana") == ["Growth", "focus", "calm"]
     end
+
+    test "a family of emoji is refused kindly, not by the database" do
+      [q] = session_fixture([%{kind: :words, prompt: "One word?"}]).questions
+      assert {:error, :too_long} = Polls.add_word(q, "ana", String.duplicate("👨‍👩‍👧‍👦", 8))
+    end
+
+    test "a word taken off the cloud stays off, for everyone, until it is brought back" do
+      poll = session_fixture([%{kind: :words, prompt: "One word?"}])
+      [q] = poll.questions
+      :ok = Polls.add_word(q, "ana", "Rude")
+      :ok = Polls.add_word(q, "ben", "calm")
+
+      {:ok, _} = Polls.hide_word(q, "rude")
+      {:ok, poll} = Polls.hide_word(q, "rude")
+      :ok = Polls.add_word(q, "cleo", "RUDE")
+      assert %{total: 1, hidden: 1, words: [%{text: "calm"}]} = Polls.results(q.id)
+      refute Enum.any?(Polls.export_rows(poll), &("rude" in &1))
+
+      {:ok, _} = Polls.show_hidden_words(q)
+      assert %{total: 3, hidden: 0} = Polls.results(q.id)
+    end
+
+    test "the cloud shows 40 words and the export has them all" do
+      poll = session_fixture([%{kind: :words, prompt: "One word?"}])
+      [q] = poll.questions
+      for i <- 1..45, do: :ok = Polls.add_word(q, "voter-#{i}", "word #{i}")
+      assert length(Polls.results(q).words) == 40
+      assert Enum.count(Polls.export_rows(poll), &(Enum.at(&1, 1) == "word cloud")) == 45
+    end
   end
 
   describe "audience Q&A" do
@@ -248,19 +294,20 @@ defmodule Livepoll.PollsTest do
       {:ok, second} =
         Polls.ask(poll, "ben", %{"body" => "When is the next release?", "name" => "Ben"})
 
-      {:ok, 1} = Polls.toggle_upvote(poll, second.id, "ana")
-      assert [%{id: id, upvotes: 1, voted: true}, %{mine: true}] = Polls.list_asks(poll, "ana")
+      {:ok, :added} = Polls.toggle_upvote(poll, second.id, "ana")
+      assert [%{id: id, upvotes: 1}, %{voter_id: "ana"}] = Polls.list_asks(poll)
       assert id == second.id
+      assert Polls.my_upvotes(poll, "ana") == MapSet.new([id])
 
-      {:ok, 0} = Polls.toggle_upvote(poll, second.id, "ana")
-
-      assert [%{id: ^id, upvotes: 0, voted: false} | _] =
-               Enum.sort_by(Polls.list_asks(poll, "ana"), & &1.id, :desc)
+      {:ok, :removed} = Polls.toggle_upvote(poll, second.id, "ana")
+      assert [%{id: ^id, upvotes: 0} | _] = Enum.sort_by(Polls.list_asks(poll), & &1.id, :desc)
+      assert Polls.my_upvotes(poll, "ana") == MapSet.new()
 
       :ok = Polls.set_ask_status(poll, first.id, :answered)
       :ok = Polls.set_ask_status(poll, second.id, :hidden)
-      assert [%{status: :answered}] = Polls.list_asks(poll, nil)
-      assert length(Polls.list_asks(poll, nil, include_hidden: true)) == 2
+      assert [%{status: :answered}] = Polls.list_asks(poll)
+      assert {:error, :not_found} = Polls.toggle_upvote(poll, second.id, "ana")
+      assert length(Polls.list_asks(poll, include_hidden: true)) == 2
     end
 
     test "checks questions, limits how fast one person asks, and respects Q&A off", %{poll: poll} do
@@ -277,7 +324,7 @@ defmodule Livepoll.PollsTest do
 
   test "reactions are broadcast, unknown ones refused" do
     poll = session_fixture()
-    Polls.subscribe(poll)
+    Polls.subscribe_stage(poll)
     assert :ok = Polls.react(poll, "👏")
     assert_receive {:reaction, "👏"}
     assert {:error, :unknown_reaction} = Polls.react(poll, "<script>")

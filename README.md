@@ -28,8 +28,8 @@ The demo opens at once: it plays the app's screens in your browser with a made-u
 **What it shows, in 30 seconds**
 
 - Real-time without a JavaScript build: LiveView pages, PubSub broadcasts and Presence for the 'watching' count, all of which work across a cluster.
-- Data integrity under load: unique indexes and upserts keep one answer per person, however fast they tap.
-- OTP in practice: a GenServer plays a made-up audience in the public demo.
+- Data integrity under load: unique indexes, upserts and row locks keep one answer per person, count every upvote and let nothing in after "close answers". Tests fire 200 answers and 60 upvotes at the same moment over real connections.
+- OTP in practice: partitioned GenServers count answers for the whole room, so 200 votes in a second don't become 200 redraws on every phone.
 - LiveView tests that drive the presenter and voter pages.
 
 **Code worth reading**
@@ -37,9 +37,11 @@ The demo opens at once: it plays the app's screens in your browser with a made-u
 | File | Why |
 | --- | --- |
 | [`lib/livepoll/polls.ex`](lib/livepoll/polls.ex) | The context: sessions, answers, upserts and PubSub broadcasts |
+| [`lib/livepoll/polls/tally.ex`](lib/livepoll/polls/tally.ex) | Counting once for everyone, in order, on every node |
 | [`lib/livepoll_web/live/present_live.ex`](lib/livepoll_web/live/present_live.ex) | The presenter screen and its live updates |
 | [`lib/livepoll_web/live/vote_live.ex`](lib/livepoll_web/live/vote_live.ex) | The phone voting page |
 | [`lib/livepoll/demo/crowd.ex`](lib/livepoll/demo/crowd.ex) | A GenServer that plays the demo audience |
+| [`test/livepoll/together_test.exs`](test/livepoll/together_test.exs) | A room that taps at the same moment |
 | [`test/livepoll/polls_test.exs`](test/livepoll/polls_test.exs) | Tests for the context |
 
 ## Demo
@@ -65,24 +67,25 @@ This page needs no server. [`demo/room.js`](demo/room.js) plays the same rules a
 
 - **Multiple choice**: two to six options, bars with percentages and the leading option highlighted.
 - **Rating 1 to 5**: the average, and a column per rating.
-- **Word cloud**: up to three short answers each, grouped regardless of case and sized by how often they come up.
+- **Word cloud**: up to three short answers each, grouped regardless of case and sized by how often they come up. The presenter can press a word to take it off the screen, and bring it back.
 
 **Running a session**
 
 - The audience follows the presenter: move with Next and Previous, the arrow keys or a click on the deck, and every phone shows the new question.
 - Close answers on a question, reopen it, or clear its answers (after a confirmation).
 - Choose whether people see the results on their phones after answering.
-- Add, edit, reorder and delete questions while presenting. Editing a question keeps its answers unless its kind or options change.
+- Add, edit, reorder and delete questions while presenting. Editing a question keeps its answers, and an option keeps its votes wherever it moves; rewording an option clears only its own.
 - Audience Q&A: people ask (named or anonymous) and upvote; the presenter marks questions answered or hides them. One person can ask three questions a minute.
 - Reactions (👍 👏 ❤️ 😂 🎉 🤔) float up over the results on the big screen.
 - Focus view hides the side panels for projecting.
 
 ## How it works
 
-- **One answer per person.** Each browser gets a random voter id in its signed session cookie. A unique index on `(question_id, voter_id)` makes the database the referee, so double taps, two tabs or a reload still count once. Answering is an upsert: it changes the answer when the question allows that, and does nothing otherwise. A test has 40 people answering at once.
-- **Live everywhere.** Every change broadcasts on the session's PubSub topic (`{:deck, poll}`, `{:results, id, results}`, `:asks`, `{:reaction, emoji}`), and every LiveView on it re-renders only what changed. Reactions use a LiveView stream capped at the last 16, so the presenter page never grows.
+- **One answer per person.** Each browser gets a random voter id in its signed session cookie. A unique index on `(question_id, voter_id)` makes the database the referee, so double taps, two tabs or a reload still count once. Answering is an upsert: it changes the answer when the question allows that, and does nothing otherwise. Adding an answer holds a shared lock on the question, so the room answers side by side, but "close answers" waits for the ones on their way in and nothing is added after it.
+- **Live everywhere.** Every change is broadcast on the session's PubSub topic, and every LiveView on it re-renders only what changed. Reactions and the watching count go on a second topic that only the presenter hears.
+- **Counted once, in order.** An answer only announces "this question changed". A [tally process](lib/livepoll/polls/tally.ex) waits 100 ms for more, counts once and sends the result to everyone on its node, so a burst of votes costs a few queries instead of one per person, and the last number every screen shows is the final one. Reactions use a LiveView stream capped at the last 16, so the presenter page never grows.
 - **Who's watching.** Audience pages register with Phoenix Presence; the presenter sees the count change as people join and leave.
-- **Codes people can read out.** Join codes leave out 0/O and 1/I/L. The presenter link holds a separate 32-character secret, so knowing the code doesn't let anyone run the session.
+- **Codes people can read out.** Join codes leave out 0/O and 1/I/L. The presenter link holds a separate 32-character secret, so knowing the code doesn't let anyone run the session, and that link is kept out of the request log.
 - **Safe defaults.** CSRF protection, a strict Content Security Policy, spreadsheet formulas defused in the CSV export, and `robots.txt` keeps presenter pages out of search engines.
 - **A live demo that moves.** With `LIVEPOLL_DEMO=1` the server recreates the demo session at every start, and `Livepoll.Demo.Crowd` (a GenServer) answers the question on screen every few seconds, upvotes and reacts, so a visitor sees the screens move. It stops at 60 answers a question; `LIVEPOLL_CROWD=0` turns it off.
 
@@ -101,7 +104,7 @@ mix phx.server       # http://localhost:4000
 mix test
 ```
 
-The suite covers the rules (templates, validation, one answer each, changing an answer, closed questions, options from another question, ratings and averages, word grouping and limits, Q&A ordering, upvotes and the rate limit, editing that keeps or clears answers, 40 people answering at once) and the LiveViews end to end: starting from a template, joining, an answer appearing on the presenter's screen, the audience following the deck by button and by arrow key, closing answers for everyone, hiding results on phones, adding and editing questions live, Q&A from ask to answered, reactions, and the CSV export. CI runs it against PostgreSQL, checks formatting and warnings, then builds the release image and checks it migrates and serves.
+The suite covers the rules (templates, validation, one answer each, changing an answer, closed questions, options from another question, ratings and averages, word grouping and limits, Q&A ordering, upvotes and the rate limit, editing that keeps or clears answers, taking words off the cloud), the same rules when a whole room taps at once over separate connections, and the LiveViews end to end: starting from a template, joining, an answer appearing on the presenter's screen, the audience following the deck by button and by arrow key, closing answers for everyone, hiding results on phones, adding and editing questions live, Q&A from ask to answered, reactions, and the CSV export. CI runs it against PostgreSQL, checks formatting and warnings, then builds the release image and checks it migrates and serves.
 
 ## Deploy
 
@@ -114,10 +117,16 @@ docker run -p 4000:4000 -e DATABASE_URL=ecto://… -e SECRET_KEY_BASE=… -e PHX
 
 On Render, `PORT` and `RENDER_EXTERNAL_HOSTNAME` are picked up automatically; with a Neon database, set `NEON_URL` (the project's connection string) and `DEMO_DB`, and the app connects over TLS. `SECRET_KEY_BASE` comes from `mix phx.gen.secret`. For several instances behind a load balancer, set `DNS_CLUSTER_QUERY` so the nodes find each other and share PubSub and Presence.
 
+## Known limits
+
+- One answer per person means one per browser. A private window counts as someone new, which is fine for a show of hands in a meeting and not for a vote that decides something; that needs an invitation or a sign-in per person.
+- Anyone who can open the site can start a session. Before opening it to the internet for real use, I would put a limit on that per address at the load balancer, and delete sessions after a set time.
+
 ## Layout
 
 ```
 lib/livepoll/polls.ex          sessions, questions, answers, results, Q&A, reactions, broadcasts
+lib/livepoll/polls/tally.ex    counts answers once for the whole room
 lib/livepoll/polls/            Ecto schemas: Poll (session), Question, Option, Vote, Answer, Ask
 lib/livepoll/templates.ex      ready-made decks
 lib/livepoll/demo.ex           the public demo's sample session

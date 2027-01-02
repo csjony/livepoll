@@ -63,6 +63,7 @@ defmodule LivepollWeb.PollLiveTest do
     assert html =~ "Your answer is in"
     assert html =~ "1 vote"
 
+    settle()
     assert render(presenter) =~ "1 vote"
     assert presenter |> element("#result-#{lunch.id} .count") |> render() =~ "100%"
   end
@@ -98,11 +99,13 @@ defmodule LivepollWeb.PollLiveTest do
     assert render(audience) =~ "How was the week?"
     html = audience |> element("#rate-4") |> render_click()
     assert html =~ "1 rating"
+    settle()
     assert render(presenter) =~ "1 rating"
 
     render_keydown(presenter, "key", %{"key" => "ArrowRight"})
     assert render(audience) =~ "One word for Monday?"
     audience |> form("#word-form", text: "Rested") |> render_submit()
+    settle()
     assert has_element?(presenter, "#cloud", "rested")
 
     render_keydown(presenter, "key", %{"key" => "ArrowLeft"})
@@ -143,6 +146,42 @@ defmodule LivepollWeb.PollLiveTest do
     assert presenter |> element("#reset") |> render_click() =~ "Remove all 1 answers?"
     presenter |> element("#confirm-reset") |> render_click()
     assert render(presenter) =~ "0 votes"
+  end
+
+  test "after clearing, people who had answered can answer again", %{conn: conn} do
+    poll = session_fixture()
+    [q] = poll.questions
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+    {:ok, audience, _} = live(build_conn(), ~p"/p/#{poll.code}")
+    assert audience |> element("#option-#{hd(q.options).id}") |> render_click() =~ "answer is in"
+
+    :ok = Polls.reset_question(q)
+    refute render(audience) =~ "answer is in"
+    assert render(presenter) =~ "0 votes"
+  end
+
+  test "the presenter takes a word off the cloud and brings it back", %{conn: conn} do
+    poll = session_fixture([%{kind: :words, prompt: "One word?"}])
+    [q] = poll.questions
+    :ok = Polls.add_word(q, "ana", "Rude")
+    {:ok, presenter, _} = live(conn, ~p"/present/#{poll.presenter_token}")
+
+    presenter |> element("#cloud button", "rude") |> render_click()
+    presenter |> element("#hide-word") |> render_click()
+    refute has_element?(presenter, "#cloud", "rude")
+    assert has_element?(presenter, "#hidden-words", "1 word taken off")
+
+    presenter |> element("#show-words") |> render_click()
+    assert has_element?(presenter, "#cloud", "rude")
+  end
+
+  test "the presenter's link stays out of the request log, and the cookie is Secure over TLS" do
+    assert LivepollWeb.Endpoint.log_level(build_conn(:get, "/present/secret")) == false
+    assert LivepollWeb.Endpoint.log_level(build_conn(:get, "/p/TEAM24")) == :info
+
+    cookie = fn conn -> conn |> get("/") |> get_resp_header("set-cookie") |> hd() end
+    refute cookie.(build_conn()) =~ "secure"
+    assert cookie.(put_req_header(build_conn(), "x-forwarded-proto", "https")) =~ "secure"
   end
 
   test "the presenter adds and edits questions", %{conn: conn} do
@@ -192,13 +231,16 @@ defmodule LivepollWeb.PollLiveTest do
     |> form("#ask-form", ask: %{body: "Will there be pizza?", name: "Ana"})
     |> render_submit()
 
-    [ask] = Polls.list_asks(poll, nil)
+    [ask] = Polls.list_asks(poll)
+    settle()
     assert has_element?(presenter, "#ask-#{ask.id}", "Will there be pizza?")
 
     audience |> element("#ask-#{ask.id} .upvote") |> render_click()
+    settle()
     assert has_element?(presenter, "#ask-#{ask.id}", "▲ 1")
 
     presenter |> element("#ask-#{ask.id} button", "Mark answered") |> render_click()
+    settle()
     assert has_element?(audience, "#ask-#{ask.id}", "Answered")
   end
 

@@ -54,6 +54,14 @@ for (const [name, options] of [
   await phone.getByText('1 of 3 sent').waitFor();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${out}/${name}-words.png` });
+  if (name === 'hall') {
+    // The presenter takes a word off the cloud, and brings it back.
+    await screen.locator('#cloud button', { hasText: 'bold' }).click();
+    await screen.locator('#hide-word').click();
+    await screen.locator('#cloud button', { hasText: 'bold' }).waitFor({ state: 'detached' });
+    await screen.locator('#show-words').click();
+    await screen.locator('#cloud button', { hasText: 'bold' }).waitFor();
+  }
   await page.locator('#own').click();
   await screen.locator('[name=prompt]').fill('Which perk should we add next?');
   await screen.locator('[name=options]').fill('Learning budget\nHome office allowance\nExtra day off');

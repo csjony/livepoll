@@ -22,7 +22,9 @@ defmodule LivepollWeb.VoteLive do
           Polls.subscribe(poll)
 
           {:ok, _} =
-            Presence.track(self(), Polls.topic(poll), socket.assigns.voter_id, %{role: "audience"})
+            Presence.track(self(), Polls.stage_topic(poll), socket.assigns.voter_id, %{
+              role: "audience"
+            })
         end
 
         {:ok,
@@ -33,6 +35,8 @@ defmodule LivepollWeb.VoteLive do
            tab: :poll,
            word: "",
            last_reaction: nil,
+           question: nil,
+           upvoted: Polls.my_upvotes(poll, socket.assigns.voter_id),
            ask_form: to_form(Polls.change_ask(), as: :ask)
          )
          |> load_question()
@@ -51,7 +55,7 @@ defmodule LivepollWeb.VoteLive do
         <.flash_group flash={@flash} />
         <p class="aud-title">{@poll.title}</p>
 
-        <nav class="tabs" role="tablist">
+        <div class="tabs" role="tablist" aria-label="Session">
           <button
             role="tab"
             id="tab-poll"
@@ -71,7 +75,7 @@ defmodule LivepollWeb.VoteLive do
           >
             Q&amp;A <span class="pill">{length(@asks)}</span>
           </button>
-        </nav>
+        </div>
 
         <section :if={@tab == :poll} class="card aud-card" id="poll">
           <div :if={is_nil(@question)} class="waiting" id="waiting">
@@ -133,6 +137,7 @@ defmodule LivepollWeb.VoteLive do
                   value={@word}
                   maxlength="25"
                   placeholder="A word or two"
+                  aria-label="Your word"
                   autocomplete="off"
                 />
                 <button type="submit" class="primary">Send</button>
@@ -188,18 +193,18 @@ defmodule LivepollWeb.VoteLive do
               class={["ask", a.status == :answered && "answered"]}
             >
               <button
-                class={["upvote", a.voted && "voted"]}
+                class={["upvote", a.id in @upvoted && "voted"]}
                 phx-click="upvote"
                 phx-value-id={a.id}
-                aria-pressed={to_string(a.voted)}
-                aria-label="Upvote"
+                aria-pressed={to_string(a.id in @upvoted)}
+                aria-label={"Upvote, #{a.upvotes} so far"}
               >
                 <span class="arrow">▲</span> {a.upvotes}
               </button>
               <div>
                 <p>{a.body}</p>
                 <small class="muted">
-                  {a.name || "Anonymous"}{if a.mine, do: " · you asked"}
+                  {a.name || "Anonymous"}{if a.voter_id == @voter_id, do: " · you asked"}
                   <span :if={a.status == :answered} class="badge done">Answered</span>
                 </small>
               </div>
@@ -287,9 +292,16 @@ defmodule LivepollWeb.VoteLive do
   end
 
   def handle_event("upvote", %{"id" => id}, socket) do
-    with {id, ""} <- Integer.parse(id) do
-      Polls.toggle_upvote(socket.assigns.poll, id, socket.assigns.voter_id)
-    end
+    %{poll: poll, voter_id: voter_id, upvoted: upvoted} = socket.assigns
+
+    socket =
+      with {id, ""} <- Integer.parse(id),
+           {:ok, now} <- Polls.toggle_upvote(poll, id, voter_id) do
+        change = if now == :added, do: &MapSet.put/2, else: &MapSet.delete/2
+        assign(socket, upvoted: change.(upvoted, id))
+      else
+        _ -> socket
+      end
 
     {:noreply, load_asks(socket)}
   end
@@ -308,8 +320,16 @@ defmodule LivepollWeb.VoteLive do
   end
 
   @impl true
-  def handle_info({:deck, poll}, socket) do
-    {:noreply, socket |> assign(poll: poll, page_title: poll.title) |> load_question()}
+  def handle_info({:deck, poll, results}, socket) do
+    {:noreply, socket |> assign(poll: poll, page_title: poll.title) |> load_question(results)}
+  end
+
+  # The presenter cleared the answers, so this person can answer again.
+  def handle_info({:cleared, question_id}, socket) do
+    case socket.assigns.question do
+      %{id: ^question_id} -> {:noreply, socket |> assign(question: nil) |> load_question()}
+      _ -> {:noreply, socket}
+    end
   end
 
   def handle_info({:results, question_id, results}, socket) do
@@ -319,14 +339,10 @@ defmodule LivepollWeb.VoteLive do
     end
   end
 
-  def handle_info(:asks, socket), do: {:noreply, load_asks(socket)}
-  def handle_info({:reaction, _emoji}, socket), do: {:noreply, socket}
+  def handle_info({:asks, asks}, socket), do: {:noreply, assign(socket, asks: asks)}
 
-  def handle_info(%Phoenix.Socket.Broadcast{event: "presence_diff"}, socket),
-    do: {:noreply, socket}
-
-  defp load_question(socket) do
-    %{poll: poll, voter_id: voter_id} = socket.assigns
+  defp load_question(socket, results \\ nil) do
+    %{poll: poll, voter_id: voter_id, question: before} = socket.assigns
 
     case Polls.current_question(poll) do
       nil ->
@@ -336,14 +352,17 @@ defmodule LivepollWeb.VoteLive do
         assign(socket,
           question: question,
           number: Enum.find_index(poll.questions, &(&1.id == question.id)) + 1,
-          mine: Polls.my_response(question, voter_id),
-          results: Polls.results(question)
+          mine:
+            if(before && {before.id, before.kind} == {question.id, question.kind},
+              do: socket.assigns.mine,
+              else: Polls.my_response(question, voter_id)
+            ),
+          results: results || Polls.results(question)
         )
     end
   end
 
-  defp load_asks(socket),
-    do: assign(socket, asks: Polls.list_asks(socket.assigns.poll, socket.assigns.voter_id))
+  defp load_asks(socket), do: assign(socket, asks: Polls.list_asks(socket.assigns.poll))
 
   defp answered?(nil), do: false
   defp answered?([]), do: false

@@ -19,6 +19,7 @@ defmodule Livepoll.Polls.Question do
     field :position, :integer
     field :allow_change, :boolean, default: true
     field :locked, :boolean, default: false
+    field :hidden_words, {:array, :string}, default: []
     # One option per line in the editor; turned into Option rows on save.
     field :options_text, :string, virtual: true
 
@@ -43,7 +44,8 @@ defmodule Livepoll.Polls.Question do
     |> cast(attrs, [:kind, :prompt, :allow_change, :options_text])
     |> update_change(:prompt, &String.trim/1)
     |> validate_required([:prompt], message: "write a question")
-    |> validate_length(:prompt, min: 3, max: 200)
+    |> validate_length(:prompt, min: 3)
+    |> validate_length(:prompt, max: 200, count: :codepoints)
     |> put_options()
   end
 
@@ -62,33 +64,29 @@ defmodule Livepoll.Polls.Question do
         length(labels) > 6 ->
           add_error(changeset, :options_text, "use at most six options")
 
-        Enum.any?(labels, &(String.length(&1) > 80)) ->
+        Enum.any?(labels, &(length(String.codepoints(&1)) > 80)) ->
           add_error(changeset, :options_text, "keep each option under 80 characters")
 
         length(Enum.uniq_by(labels, &String.downcase/1)) != length(labels) ->
           add_error(changeset, :options_text, "options must be different")
 
-        same_labels?(changeset, labels) ->
-          changeset
-
         true ->
-          options =
-            labels
-            |> Enum.with_index()
-            |> Enum.map(fn {label, i} -> %Option{label: label, position: i} end)
-
-          put_assoc(changeset, :options, options)
+          put_assoc(changeset, :options, match_options(changeset.data.options, labels))
       end
     else
       put_assoc(changeset, :options, [])
     end
   end
 
-  # Saving the editor with the same options keeps them (and their votes).
-  defp same_labels?(%{data: %{options: options}}, labels) when is_list(options),
-    do: Enum.map(options, & &1.label) == labels
+  # An option that is still there keeps its row, and so its votes, wherever it moved to.
+  defp match_options(options, labels) do
+    options = if is_list(options), do: options, else: []
 
-  defp same_labels?(_changeset, _labels), do: false
+    for {label, i} <- Enum.with_index(labels) do
+      kept = Enum.find(options, &(String.downcase(&1.label) == String.downcase(label)))
+      change(kept || %Option{}, label: label, position: i)
+    end
+  end
 
   @doc "The option labels as editor text, one per line."
   def options_text(%__MODULE__{options: options}) when is_list(options),

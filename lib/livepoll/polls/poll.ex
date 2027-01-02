@@ -26,7 +26,8 @@ defmodule Livepoll.Polls.Poll do
     |> cast(attrs, [:title])
     |> update_change(:title, &String.trim/1)
     |> validate_required([:title], message: "give the session a name")
-    |> validate_length(:title, min: 3, max: 200)
+    |> validate_length(:title, min: 3)
+    |> validate_length(:title, max: 200, count: :codepoints)
   end
 
   def settings_changeset(poll, attrs) do
@@ -34,6 +35,7 @@ defmodule Livepoll.Polls.Poll do
     |> cast(attrs, [:title, :show_results, :qa_enabled])
     |> update_change(:title, &String.trim/1)
     |> validate_required([:title], message: "give the session a name")
-    |> validate_length(:title, min: 3, max: 200)
+    |> validate_length(:title, min: 3)
+    |> validate_length(:title, max: 200, count: :codepoints)
   end
 end

@@ -65,7 +65,7 @@ defmodule Livepoll.Demo.Crowd do
   end
 
   defp upvote(poll, tick) do
-    case poll |> Polls.list_asks(nil) |> Enum.filter(&(&1.status == :open)) do
+    case poll |> Polls.list_asks() |> Enum.filter(&(&1.status == :open)) do
       [] -> :ok
       asks -> Polls.toggle_upvote(poll, Enum.random(asks).id, "crowd-up-#{tick}")
     end

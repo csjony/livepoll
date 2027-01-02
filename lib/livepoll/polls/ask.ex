@@ -12,8 +12,6 @@ defmodule Livepoll.Polls.Ask do
     field :body, :string
     field :status, Ecto.Enum, values: [:open, :answered, :hidden], default: :open
     field :upvotes, :integer, default: 0
-    field :mine, :boolean, virtual: true, default: false
-    field :voted, :boolean, virtual: true, default: false
     belongs_to :poll, Livepoll.Polls.Poll
 
     timestamps(type: :utc_datetime)
@@ -25,7 +23,8 @@ defmodule Livepoll.Polls.Ask do
     |> update_change(:body, &String.trim/1)
     |> update_change(:name, &String.trim/1)
     |> validate_required([:body], message: "write your question")
-    |> validate_length(:body, min: 5, max: 280)
-    |> validate_length(:name, max: 40)
+    |> validate_length(:body, min: 5)
+    |> validate_length(:body, max: 280, count: :codepoints)
+    |> validate_length(:name, max: 40, count: :codepoints)
   end
 end

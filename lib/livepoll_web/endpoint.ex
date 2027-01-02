@@ -32,8 +32,13 @@ defmodule LivepollWeb.Endpoint do
     plug Phoenix.Ecto.CheckRepoStatus, otp_app: :livepoll
   end
 
+  # Behind a load balancer that ends TLS, this is what makes the session cookie Secure.
+  plug Plug.RewriteOn, [:x_forwarded_proto]
   plug Plug.RequestId
-  plug Plug.Telemetry, event_prefix: [:phoenix, :endpoint]
+
+  plug Plug.Telemetry,
+    event_prefix: [:phoenix, :endpoint],
+    log: {__MODULE__, :log_level, []}
 
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
@@ -44,4 +49,8 @@ defmodule LivepollWeb.Endpoint do
   plug Plug.Head
   plug Plug.Session, @session_options
   plug LivepollWeb.Router
+
+  # A presenter's link is the key to the session, so it stays out of the request log.
+  def log_level(%{path_info: ["present" | _]}), do: false
+  def log_level(_conn), do: :info
 end

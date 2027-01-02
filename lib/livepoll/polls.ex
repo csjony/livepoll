@@ -2,24 +2,30 @@ defmodule Livepoll.Polls do
   @moduledoc """
   Sessions, their questions, the audience's responses, and audience Q&A.
 
-  Every change is broadcast on the session's PubSub topic, so every open presenter
-  and audience view updates within milliseconds, on any node:
+  Every change is broadcast, so every open presenter and audience view updates a moment
+  later, on any node. Everyone hears the session's own topic:
 
-    * `{:deck, poll}` - questions, the current question or settings changed
-    * `{:results, question_id, results}` - a response arrived or was cleared
-    * `:asks` - audience Q&A changed
+    * `{:deck, poll, results}` - questions, the current question or settings changed
+    * `{:cleared, question_id}` - the presenter removed the answers to a question
+    * `{:results, question_id, results}` - answers arrived (counted by `Livepoll.Polls.Tally`)
+    * `{:asks, asks}` - audience Q&A changed (also from the tally)
+
+  Only the presenter hears the stage topic, which would be noise for a room of phones:
+
     * `{:reaction, emoji}` - someone in the audience reacted
+    * presence changes, for the 'watching' count
   """
 
   import Ecto.Query
 
-  alias Livepoll.Polls.{Answer, Ask, Option, Poll, Question, Vote}
+  alias Livepoll.Polls.{Answer, Ask, Option, Poll, Question, Tally, Vote}
   alias Livepoll.{Repo, Templates}
 
   # No 0/O or 1/I/L, so codes read out loud or off a slide are not mistyped.
   @code_alphabet ~c"ABCDEFGHJKMNPQRSTUVWXYZ23456789"
   @code_length 6
   @max_words_each 3
+  @max_questions 50
   @reactions ~w(👍 👏 ❤️ 😂 🎉 🤔)
 
   def reactions, do: @reactions
@@ -27,10 +33,20 @@ defmodule Livepoll.Polls do
   def topic(%Poll{id: id}), do: topic(id)
   def topic(id) when is_integer(id), do: "poll:#{id}"
 
+  def stage_topic(%Poll{id: id}), do: "stage:#{id}"
+
   def subscribe(%Poll{} = poll), do: Phoenix.PubSub.subscribe(Livepoll.PubSub, topic(poll))
+
+  def subscribe_stage(%Poll{} = poll),
+    do: Phoenix.PubSub.subscribe(Livepoll.PubSub, stage_topic(poll))
 
   defp broadcast(poll_or_id, message),
     do: Phoenix.PubSub.broadcast(Livepoll.PubSub, topic(poll_or_id), message)
+
+  # Two requests of one person about the same thing wait for each other, so a limit
+  # checked before an insert still holds when they arrive together.
+  defp one_at_a_time!(key),
+    do: Repo.query!("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key])
 
   ## Sessions
 
@@ -105,16 +121,22 @@ defmodule Livepoll.Polls do
   end
 
   def get_by_code(code) when is_binary(code) do
-    case Repo.get_by(Poll, code: code |> String.trim() |> String.upcase()) do
-      nil -> nil
-      poll -> load(poll.id)
+    code = code |> String.trim() |> String.upcase()
+
+    with true <- code =~ ~r/\A[A-Z0-9]{1,6}\z/,
+         %Poll{id: id} <- Repo.get_by(Poll, code: code) do
+      load(id)
+    else
+      _ -> nil
     end
   end
 
   def get_by_token(token) when is_binary(token) do
-    case Repo.get_by(Poll, presenter_token: token) do
-      nil -> nil
-      poll -> load(poll.id)
+    with true <- token =~ ~r/\A[\w-]{1,64}\z/,
+         %Poll{id: id} <- Repo.get_by(Poll, presenter_token: token) do
+      load(id)
+    else
+      _ -> nil
     end
   end
 
@@ -158,9 +180,11 @@ defmodule Livepoll.Polls do
       else: {:ok, poll}
   end
 
+  # The results travel with the deck, so a room of phones doesn't count them again each.
   defp deck_changed(%Poll{id: id}) do
     poll = load(id)
-    broadcast(poll, {:deck, poll})
+    question = current_question(poll)
+    broadcast(poll, {:deck, poll, question && results(question)})
     poll
   end
 
@@ -178,12 +202,27 @@ defmodule Livepoll.Polls do
     do: %Question{poll_id: poll.id, kind: :choice, options: [], position: length(poll.questions)}
 
   def add_question(%Poll{} = poll, attrs) do
-    position = (Enum.map(poll.questions, & &1.position) |> Enum.max(fn -> -1 end)) + 1
+    {count, last} =
+      Repo.one(
+        from q in Question,
+          where: q.poll_id == ^poll.id,
+          select: {count(), coalesce(max(q.position), -1)}
+      )
 
-    %Question{poll_id: poll.id, position: position, options: []}
-    |> Question.changeset(attrs)
-    |> Repo.insert()
-    |> case do
+    changeset =
+      Question.changeset(%Question{poll_id: poll.id, position: last + 1, options: []}, attrs)
+
+    changeset =
+      if count >= @max_questions,
+        do:
+          Ecto.Changeset.add_error(
+            changeset,
+            :prompt,
+            "a session holds #{@max_questions} questions"
+          ),
+        else: changeset
+
+    case Repo.insert(changeset) do
       {:ok, question} ->
         if is_nil(poll.current_question_id) do
           from(p in Poll, where: p.id == ^poll.id)
@@ -197,7 +236,10 @@ defmodule Livepoll.Polls do
     end
   end
 
-  @doc "Saves an edited question. Changing its kind clears the responses it had."
+  @doc """
+  Saves an edited question. Changing its kind clears the answers it had; taking an
+  option away, or wording it differently, clears the answers that option had.
+  """
   def update_question(%Question{} = question, attrs) do
     question = Repo.preload(question, :options)
 
@@ -214,22 +256,27 @@ defmodule Livepoll.Polls do
     end)
     |> case do
       {:ok, updated} ->
-        broadcast(question.poll_id, {:results, updated.id, results(updated)})
-        {:ok, updated, deck_changed(%Poll{id: question.poll_id})}
+        poll = deck_changed(%Poll{id: question.poll_id})
+        broadcast(question.poll_id, {:cleared, updated.id})
+        {:ok, updated, poll}
 
       error ->
         error
     end
   end
 
+  @doc "Deletes a question. If it was on screen, the one that takes its place is shown."
   def delete_question(%Question{} = question) do
-    Repo.delete!(question)
+    # Another tab may have deleted it already.
+    Repo.delete(question, allow_stale: true)
     renumber(question.poll_id)
     poll = load(question.poll_id)
 
     if is_nil(poll.current_question_id) and poll.questions != [] do
+      next = Enum.at(poll.questions, question.position) || List.last(poll.questions)
+
       from(p in Poll, where: p.id == ^poll.id)
-      |> Repo.update_all(set: [current_question_id: hd(poll.questions).id])
+      |> Repo.update_all(set: [current_question_id: next.id])
     end
 
     {:ok, deck_changed(poll)}
@@ -278,14 +325,35 @@ defmodule Livepoll.Polls do
 
   @doc "Removes every response to one question."
   def reset_question(%Question{} = question) do
-    clear_responses(question)
-    broadcast(question.poll_id, {:results, question.id, results(question)})
+    Repo.transact(fn -> {:ok, clear_responses(question)} end)
+    broadcast(question.poll_id, {:cleared, question.id})
     :ok
   end
 
   defp clear_responses(%Question{id: id}) do
+    from(q in Question, where: q.id == ^id) |> Repo.update_all(set: [hidden_words: []])
     Repo.delete_all(from v in Vote, where: v.question_id == ^id)
     Repo.delete_all(from a in Answer, where: a.question_id == ^id)
+    :ok
+  end
+
+  @doc """
+  Takes a word off the cloud, whoever sent it and however often, until the presenter
+  brings the hidden words back. The answers stay, so nobody gets another try with them.
+  """
+  def hide_word(%Question{kind: :words} = question, word) do
+    from(q in Question,
+      where: q.id == ^question.id and ^word not in q.hidden_words,
+      update: [push: [hidden_words: ^word]]
+    )
+    |> Repo.update_all([])
+
+    {:ok, deck_changed(%Poll{id: question.poll_id})}
+  end
+
+  def show_hidden_words(%Question{} = question) do
+    from(q in Question, where: q.id == ^question.id) |> Repo.update_all(set: [hidden_words: []])
+    {:ok, deck_changed(%Poll{id: question.poll_id})}
   end
 
   ## Responses
@@ -296,37 +364,53 @@ defmodule Livepoll.Polls do
   at the same moment still end with one vote per person.
   """
   def respond(%Question{} = question, voter_id, value) when is_binary(voter_id) do
-    question = Repo.reload!(question)
+    while_open(question, fn question ->
+      with {:ok, fields} <- vote_fields(question, value) do
+        now = DateTime.utc_now(:second)
 
-    with :ok <- open?(question),
-         {:ok, fields} <- vote_fields(question, value) do
-      now = DateTime.utc_now(:second)
+        vote =
+          struct!(
+            Vote,
+            [question_id: question.id, voter_id: voter_id, inserted_at: now, updated_at: now] ++
+              fields
+          )
 
-      vote =
-        struct!(
-          Vote,
-          [question_id: question.id, voter_id: voter_id, inserted_at: now, updated_at: now] ++
-            fields
-        )
+        on_conflict =
+          if question.allow_change,
+            do: [set: fields ++ [updated_at: now]],
+            else: :nothing
 
-      on_conflict =
-        if question.allow_change,
-          do: [set: fields ++ [updated_at: now]],
-          else: :nothing
-
-      case Repo.insert(vote, on_conflict: on_conflict, conflict_target: [:question_id, :voter_id]) do
-        {:ok, %Vote{id: nil}} ->
-          {:error, :already_voted}
-
-        {:ok, _} ->
-          broadcast(question.poll_id, {:results, question.id, results(question)})
-          :ok
+        case Repo.insert(vote,
+               on_conflict: on_conflict,
+               conflict_target: [:question_id, :voter_id]
+             ) do
+          {:ok, %Vote{id: nil}} -> {:error, :already_voted}
+          {:ok, _} -> {:ok, :ok}
+        end
       end
-    end
+    end)
   end
 
-  defp open?(%Question{locked: true}), do: {:error, :closed}
-  defp open?(_question), do: :ok
+  # Runs `fun` while the question is open. The shared lock lets the whole room answer side
+  # by side, but makes "close answers" wait for answers on their way in, and the other way
+  # round: once the presenter sees it closed, nothing is added.
+  defp while_open(%Question{} = question, fun) do
+    Repo.transact(fn ->
+      case Repo.one(from q in Question, where: q.id == ^question.id, lock: "FOR SHARE") do
+        nil -> {:error, :closed}
+        %{locked: true} -> {:error, :closed}
+        question -> fun.(question)
+      end
+    end)
+    |> case do
+      {:ok, _} ->
+        Tally.changed(question.poll_id, question.id)
+        :ok
+
+      error ->
+        error
+    end
+  end
 
   defp vote_fields(%Question{kind: :choice, id: id}, option_id) when is_integer(option_id) do
     if Repo.exists?(from o in Option, where: o.id == ^option_id and o.question_id == ^id),
@@ -341,33 +425,32 @@ defmodule Livepoll.Polls do
 
   @doc "Adds a word (or a short phrase) to a word-cloud question; three per person."
   def add_word(%Question{kind: :words} = question, voter_id, text) when is_binary(voter_id) do
-    question = Repo.reload!(question)
     text = text |> String.trim() |> String.replace(~r/\s+/u, " ")
 
-    mine =
-      Repo.aggregate(
-        from(a in Answer, where: a.question_id == ^question.id and a.voter_id == ^voter_id),
-        :count
-      )
+    while_open(question, fn question ->
+      one_at_a_time!("words:#{question.id}:#{voter_id}")
 
-    cond do
-      question.locked ->
-        {:error, :closed}
+      mine =
+        Repo.aggregate(
+          from(a in Answer, where: a.question_id == ^question.id and a.voter_id == ^voter_id),
+          :count
+        )
 
-      text == "" ->
-        {:error, :empty}
+      cond do
+        text == "" ->
+          {:error, :empty}
 
-      String.length(text) > 25 ->
-        {:error, :too_long}
+        # The column holds 40 code points, and an emoji can be made of several.
+        String.length(text) > 25 or length(String.codepoints(text)) > 40 ->
+          {:error, :too_long}
 
-      mine >= @max_words_each ->
-        {:error, :enough}
+        mine >= @max_words_each ->
+          {:error, :enough}
 
-      true ->
-        Repo.insert!(%Answer{question_id: question.id, voter_id: voter_id, text: text})
-        broadcast(question.poll_id, {:results, question.id, results(question)})
-        :ok
-    end
+        true ->
+          Repo.insert(%Answer{question_id: question.id, voter_id: voter_id, text: text})
+      end
+    end)
   end
 
   def max_words_each, do: @max_words_each
@@ -393,7 +476,14 @@ defmodule Livepoll.Polls do
   end
 
   @doc "The results of one question, shaped for its kind."
-  def results(%Question{kind: :choice, id: id}) do
+  def results(question, opts \\ [])
+
+  def results(id, opts) when is_integer(id), do: Question |> Repo.get(id) |> results(opts)
+
+  # Deleted while someone was still answering it.
+  def results(nil, _opts), do: nil
+
+  def results(%Question{kind: :choice, id: id}, _opts) do
     rows =
       Repo.all(
         from o in Option,
@@ -420,7 +510,7 @@ defmodule Livepoll.Polls do
     }
   end
 
-  def results(%Question{kind: :scale, id: id}) do
+  def results(%Question{kind: :scale, id: id}, _opts) do
     counts =
       Repo.all(
         from v in Vote,
@@ -445,27 +535,29 @@ defmodule Livepoll.Polls do
     }
   end
 
-  def results(%Question{kind: :words, id: id}) do
+  # The cloud shows the 40 most frequent words; the export asks for all of them.
+  def results(%Question{kind: :words, id: id, hidden_words: hidden}, opts) do
+    answers =
+      from a in Answer,
+        where: a.question_id == ^id and fragment("lower(?)", a.text) not in ^hidden
+
     rows =
       Repo.all(
-        from a in Answer,
-          where: a.question_id == ^id,
+        from a in answers,
           group_by: fragment("lower(?)", a.text),
           order_by: [desc: count(a.id), asc: fragment("lower(?)", a.text)],
-          limit: 40,
+          limit: ^Keyword.get(opts, :limit, 40),
           select: {fragment("lower(?)", a.text), count(a.id)}
       )
 
-    people =
-      Repo.one(
-        from a in Answer, where: a.question_id == ^id, select: count(a.voter_id, :distinct)
-      )
+    people = Repo.one(from a in answers, select: count(a.voter_id, :distinct))
 
     top = rows |> Enum.map(&elem(&1, 1)) |> Enum.max(fn -> 1 end)
 
     %{
       kind: :words,
       total: people,
+      hidden: length(hidden),
       words:
         rows
         |> Enum.map(fn {text, n} -> %{text: text, count: n, size: 1 + round(4 * n / top)} end)
@@ -503,7 +595,7 @@ defmodule Livepoll.Polls do
 
     rows =
       Enum.flat_map(poll.questions, fn q ->
-        case results(q) do
+        case results(q, limit: 100_000) do
           %{kind: :choice} = r ->
             Enum.map(r.options, &[q.prompt, "choice", &1.label, &1.votes, "#{&1.percent}%"])
 
@@ -518,7 +610,7 @@ defmodule Livepoll.Polls do
 
     asks =
       poll
-      |> list_asks(nil, include_hidden: true)
+      |> list_asks(include_hidden: true)
       |> Enum.map(&["Audience Q&A", to_string(&1.status), &1.body, &1.upvotes, &1.name || ""])
 
     [header | rows ++ asks]
@@ -529,87 +621,91 @@ defmodule Livepoll.Polls do
   def change_ask(attrs \\ %{}), do: Ask.changeset(%Ask{}, attrs)
 
   def ask(%Poll{} = poll, voter_id, attrs) do
-    recent =
-      Repo.aggregate(
-        from(a in Ask,
-          where:
-            a.poll_id == ^poll.id and a.voter_id == ^voter_id and a.inserted_at > ago(1, "minute")
-        ),
-        :count
-      )
+    Repo.transact(fn ->
+      one_at_a_time!("asks:#{poll.id}:#{voter_id}")
 
-    cond do
-      not poll.qa_enabled ->
-        {:error, :closed}
+      recent =
+        Repo.aggregate(
+          from(a in Ask,
+            where:
+              a.poll_id == ^poll.id and a.voter_id == ^voter_id and
+                a.inserted_at > ago(1, "minute")
+          ),
+          :count
+        )
 
-      recent >= 3 ->
-        {:error, :too_fast}
+      cond do
+        not Repo.exists?(from p in Poll, where: p.id == ^poll.id and p.qa_enabled) ->
+          {:error, :closed}
 
-      true ->
-        with {:ok, ask} <-
-               %Ask{poll_id: poll.id, voter_id: voter_id} |> Ask.changeset(attrs) |> Repo.insert() do
-          broadcast(poll, :asks)
-          {:ok, ask}
-        end
-    end
+        recent >= 3 ->
+          {:error, :too_fast}
+
+        true ->
+          %Ask{poll_id: poll.id, voter_id: voter_id} |> Ask.changeset(attrs) |> Repo.insert()
+      end
+    end)
+    |> tap(&if match?({:ok, _}, &1), do: Tally.changed(poll.id, :asks))
   end
 
-  @doc """
-  Audience questions, most upvoted first, answered ones last. `voter_id` marks the
-  ones this person asked or upvoted.
-  """
-  def list_asks(%Poll{id: poll_id}, voter_id, opts \\ []) do
+  @doc "Audience questions, most upvoted first, answered ones last."
+  def list_asks(poll_or_id, opts \\ [])
+  def list_asks(%Poll{id: id}, opts), do: list_asks(id, opts)
+
+  def list_asks(poll_id, opts) when is_integer(poll_id) do
     statuses = if opts[:include_hidden], do: [:open, :answered, :hidden], else: [:open, :answered]
 
-    voted =
-      if voter_id,
-        do:
-          from(v in "ask_votes", where: v.voter_id == ^voter_id, select: v.ask_id)
-          |> Repo.all()
-          |> MapSet.new(),
-        else: MapSet.new()
-
-    from(a in Ask,
-      where: a.poll_id == ^poll_id and a.status in ^statuses,
-      order_by: [
-        asc: fragment("CASE ? WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END", a.status),
-        desc: a.upvotes,
-        asc: a.inserted_at
-      ]
-    )
-    |> Repo.all()
-    |> Enum.map(
-      &%{
-        &1
-        | mine: voter_id != nil and &1.voter_id == voter_id,
-          voted: MapSet.member?(voted, &1.id)
-      }
+    Repo.all(
+      from a in Ask,
+        where: a.poll_id == ^poll_id and a.status in ^statuses,
+        order_by: [
+          asc: fragment("CASE ? WHEN 'open' THEN 0 WHEN 'answered' THEN 1 ELSE 2 END", a.status),
+          desc: a.upvotes,
+          asc: a.inserted_at,
+          asc: a.id
+        ]
     )
   end
 
-  @doc "Upvotes an audience question, or takes the upvote back."
-  def toggle_upvote(%Poll{id: poll_id} = poll, ask_id, voter_id) when is_integer(ask_id) do
-    with %Ask{poll_id: ^poll_id} <- Repo.get(Ask, ask_id) do
-      Repo.transact(fn ->
-        {added, _} =
-          Repo.insert_all("ask_votes", [%{ask_id: ask_id, voter_id: voter_id}],
-            on_conflict: :nothing
-          )
+  @doc "The ids of the audience questions this person upvoted."
+  def my_upvotes(%Poll{id: poll_id}, voter_id) do
+    from(v in "ask_votes",
+      join: a in Ask,
+      on: a.id == v.ask_id,
+      where: a.poll_id == ^poll_id and v.voter_id == ^voter_id,
+      select: v.ask_id
+    )
+    |> Repo.all()
+    |> MapSet.new()
+  end
 
-        if added == 0 do
-          Repo.delete_all(
-            from v in "ask_votes", where: v.ask_id == ^ask_id and v.voter_id == ^voter_id
-          )
-        end
+  @doc "Upvotes an audience question, or takes the upvote back. Says which it was."
+  def toggle_upvote(%Poll{id: poll_id}, ask_id, voter_id) when is_integer(ask_id) do
+    Repo.transact(fn ->
+      # Locking the question keeps its count and the votes behind it in step when
+      # several people tap at the same moment.
+      ask =
+        Repo.one(
+          from a in Ask,
+            where: a.id == ^ask_id and a.poll_id == ^poll_id and a.status != :hidden,
+            lock: "FOR UPDATE"
+        )
 
-        count = Repo.one(from v in "ask_votes", where: v.ask_id == ^ask_id, select: count())
-        from(a in Ask, where: a.id == ^ask_id) |> Repo.update_all(set: [upvotes: count])
-        {:ok, count}
-      end)
-      |> tap(fn _ -> broadcast(poll, :asks) end)
-    else
-      _ -> {:error, :not_found}
-    end
+      if ask do
+        mine = from v in "ask_votes", where: v.ask_id == ^ask_id and v.voter_id == ^voter_id
+        {removed, _} = Repo.delete_all(mine)
+
+        if removed == 0,
+          do: Repo.insert_all("ask_votes", [%{ask_id: ask_id, voter_id: voter_id}])
+
+        by = if removed == 0, do: 1, else: -1
+        from(a in Ask, where: a.id == ^ask_id) |> Repo.update_all(inc: [upvotes: by])
+        {:ok, if(removed == 0, do: :added, else: :removed)}
+      else
+        {:error, :not_found}
+      end
+    end)
+    |> tap(&if match?({:ok, _}, &1), do: Tally.changed(poll_id, :asks))
   end
 
   def set_ask_status(%Poll{} = poll, ask_id, status) when status in [:open, :answered, :hidden] do
@@ -617,14 +713,14 @@ defmodule Livepoll.Polls do
       from(a in Ask, where: a.id == ^ask_id and a.poll_id == ^poll.id)
       |> Repo.update_all(set: [status: status, updated_at: DateTime.utc_now(:second)])
 
-    if n == 1, do: broadcast(poll, :asks)
+    if n == 1, do: Tally.changed(poll.id, :asks)
     :ok
   end
 
   ## Reactions
 
   def react(%Poll{} = poll, emoji) when emoji in @reactions do
-    broadcast(poll, {:reaction, emoji})
+    Phoenix.PubSub.broadcast(Livepoll.PubSub, stage_topic(poll), {:reaction, emoji})
     :ok
   end
 

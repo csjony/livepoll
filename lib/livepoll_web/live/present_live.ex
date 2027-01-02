@@ -20,7 +20,10 @@ defmodule LivepollWeb.PresentLive do
          |> push_navigate(to: ~p"/")}
 
       poll ->
-        if connected?(socket), do: Polls.subscribe(poll)
+        if connected?(socket) do
+          Polls.subscribe(poll)
+          Polls.subscribe_stage(poll)
+        end
 
         {:ok,
          socket
@@ -33,6 +36,7 @@ defmodule LivepollWeb.PresentLive do
            editing: nil,
            settings: nil,
            confirm_reset: false,
+           confirm_word: nil,
            confirm_delete: false
          )
          |> load_question()
@@ -72,7 +76,7 @@ defmodule LivepollWeb.PresentLive do
       </header>
 
       <div class="pgrid">
-        <aside class="deck" id="deck">
+        <aside class="deck" id="deck" aria-label="Questions">
           <div class="panel-head">
             <h2>Questions</h2>
             <span class="muted small">← → to move</span>
@@ -141,7 +145,16 @@ defmodule LivepollWeb.PresentLive do
             </div>
             <h1 id="prompt">{@question.prompt}</h1>
             <div class="stage-results">
-              <.results results={@results} big />
+              <.results results={@results} big on_word="ask_hide_word" />
+              <p :if={@confirm_word} class="confirm" id="confirm-word">
+                Take "{@confirm_word}" off the cloud?
+                <button id="hide-word" phx-click="hide_word" class="danger">Take it off</button>
+                <button phx-click="keep_word" class="link">Keep it</button>
+              </p>
+              <p :if={Map.get(@results, :hidden, 0) > 0} class="muted small" id="hidden-words">
+                {@results.hidden} {plural(@results.hidden, "word", "words")} taken off.
+                <button id="show-words" phx-click="show_words" class="link small">Bring back</button>
+              </p>
             </div>
 
             <div class="stage-controls">
@@ -192,7 +205,7 @@ defmodule LivepollWeb.PresentLive do
           </div>
         </main>
 
-        <aside class="qa-panel" id="qa-panel">
+        <aside class="qa-panel" id="qa-panel" aria-label="Audience questions">
           <div class="panel-head">
             <h2>
               Audience Q&amp;A <span class="pill">{Enum.count(@asks, &(&1.status == :open))}</span>
@@ -291,7 +304,8 @@ defmodule LivepollWeb.PresentLive do
               label="People can change their answer until you close the question"
             />
             <p :if={!@editing.new and @editing.answers > 0} class="muted small">
-              This question has {@editing.answers} answers. Changing its kind clears them.
+              This question has {@editing.answers} answers. Changing its kind clears them, and rewording
+              or removing an option clears the answers that option had.
             </p>
             <div class="modal-actions">
               <button
@@ -353,10 +367,21 @@ defmodule LivepollWeb.PresentLive do
     modal_open? = socket.assigns.editing || socket.assigns.settings
 
     cond do
-      modal_open? -> {:noreply, socket}
-      key in ~w(ArrowRight PageDown) -> {:noreply, step(socket, :next)}
-      key in ~w(ArrowLeft PageUp) -> {:noreply, step(socket, :previous)}
-      true -> {:noreply, socket}
+      key == "Escape" ->
+        {:noreply,
+         assign(socket, editing: nil, settings: nil, confirm_delete: false, confirm_word: nil)}
+
+      modal_open? ->
+        {:noreply, socket}
+
+      key in ~w(ArrowRight PageDown) ->
+        {:noreply, step(socket, :next)}
+
+      key in ~w(ArrowLeft PageUp) ->
+        {:noreply, step(socket, :previous)}
+
+      true ->
+        {:noreply, socket}
     end
   end
 
@@ -387,6 +412,19 @@ defmodule LivepollWeb.PresentLive do
     :ok = Polls.reset_question(socket.assigns.question)
     {:noreply, assign(socket, confirm_reset: false)}
   end
+
+  def handle_event("ask_hide_word", %{"word" => word}, socket),
+    do: {:noreply, assign(socket, confirm_word: word)}
+
+  def handle_event("keep_word", _, socket), do: {:noreply, assign(socket, confirm_word: nil)}
+
+  def handle_event("hide_word", _, socket) do
+    %{question: question, confirm_word: word} = socket.assigns
+    {:noreply, apply_deck(socket, Polls.hide_word(question, word))}
+  end
+
+  def handle_event("show_words", _, socket),
+    do: {:noreply, apply_deck(socket, Polls.show_hidden_words(socket.assigns.question))}
 
   def handle_event("new_question", _, socket) do
     question = Polls.new_question(socket.assigns.poll)
@@ -487,7 +525,10 @@ defmodule LivepollWeb.PresentLive do
   end
 
   @impl true
-  def handle_info({:deck, poll}, socket), do: {:noreply, apply_deck(socket, {:ok, poll})}
+  def handle_info({:deck, poll, _results}, socket),
+    do: {:noreply, apply_deck(socket, {:ok, poll})}
+
+  def handle_info({:cleared, _question_id}, socket), do: {:noreply, load_question(socket)}
 
   def handle_info({:results, question_id, results}, socket) do
     socket = update(socket, :counts, &Map.put(&1, question_id, results.total))
@@ -498,7 +539,7 @@ defmodule LivepollWeb.PresentLive do
     end
   end
 
-  def handle_info(:asks, socket), do: {:noreply, load_asks(socket)}
+  def handle_info({:asks, asks}, socket), do: {:noreply, assign(socket, asks: asks)}
 
   def handle_info({:reaction, emoji}, socket) do
     reaction = %{id: System.unique_integer([:positive]), emoji: emoji, x: 8 + :rand.uniform(84)}
@@ -513,7 +554,12 @@ defmodule LivepollWeb.PresentLive do
 
   defp apply_deck(socket, {:ok, poll}) do
     socket
-    |> assign(poll: poll, page_title: "Presenting: " <> poll.title, confirm_reset: false)
+    |> assign(
+      poll: poll,
+      page_title: "Presenting: " <> poll.title,
+      confirm_reset: false,
+      confirm_word: nil
+    )
     |> load_question()
   end
 
@@ -536,7 +582,7 @@ defmodule LivepollWeb.PresentLive do
     end
   end
 
-  defp load_asks(socket), do: assign(socket, asks: Polls.list_asks(socket.assigns.poll, nil))
+  defp load_asks(socket), do: assign(socket, asks: Polls.list_asks(socket.assigns.poll))
 
   defp open_editor(socket, question, new?) do
     form = question |> Polls.change_question() |> to_form(as: :question)
@@ -570,5 +616,5 @@ defmodule LivepollWeb.PresentLive do
   defp kind_hint(:scale), do: "Rate from 1 to 5, with the average"
   defp kind_hint(:words), do: "Up to three words each, as a cloud"
 
-  defp watching(poll), do: poll |> Polls.topic() |> Presence.list() |> map_size()
+  defp watching(poll), do: poll |> Polls.stage_topic() |> Presence.list() |> map_size()
 end

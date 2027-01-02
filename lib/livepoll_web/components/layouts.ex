@@ -16,10 +16,10 @@ defmodule LivepollWeb.Layouts do
         </script>
       </head>
       <body>
-        <div :if={Livepoll.Demo.enabled?()} class="demo-banner">
+        <aside :if={Livepoll.Demo.enabled?()} class="demo-banner" aria-label="About this demo">
           Public demo: the company, its people and their answers are made up, and the data resets when the server restarts.
           <a href="https://github.com/csjony/livepoll">Source on GitHub</a>
-        </div>
+        </aside>
         {@inner_content}
       </body>
     </html>

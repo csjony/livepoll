@@ -13,8 +13,29 @@ defmodule Livepoll.DataCase do
 
   setup tags do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Livepoll.Repo, shared: not tags[:async])
-    on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+
+    on_exit(fn ->
+      Livepoll.DataCase.settle()
+      Ecto.Adapters.SQL.Sandbox.stop_owner(pid)
+    end)
+
     :ok
+  end
+
+  @doc "Waits until the tallies have announced everything they heard of."
+  def settle do
+    for {_, pid, _, _} <- PartitionSupervisor.which_children(Livepoll.Tallies), is_pid(pid) do
+      settle(pid, 200)
+    end
+
+    :ok
+  end
+
+  defp settle(pid, tries) do
+    if tries > 0 and :sys.get_state(pid).timer do
+      Process.sleep(10)
+      settle(pid, tries - 1)
+    end
   end
 
   def errors_on(changeset) do

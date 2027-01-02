@@ -10,6 +10,10 @@ defmodule Livepoll.Application do
         Livepoll.Repo,
         {DNSCluster, query: Application.get_env(:livepoll, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: Livepoll.PubSub},
+        {PartitionSupervisor,
+         child_spec: Livepoll.Polls.Tally,
+         name: Livepoll.Tallies,
+         with_arguments: fn [_], partition -> [[partition: partition]] end},
         Livepoll.Presence,
         LivepollWeb.Endpoint
       ] ++ demo_crowd()

@@ -14,6 +14,9 @@ config :livepoll, LivepollWeb.Endpoint,
   secret_key_base: "test-only-secret-key-base-that-is-long-enough-for-phoenix-0123456789abcdef",
   server: false
 
+# Count at once; the tests wait for the message, not for the clock.
+config :livepoll, :tally_ms, 0
+
 config :logger, level: :warning
 config :phoenix, :plug_init_mode, :runtime
 config :phoenix_live_view, enable_expensive_runtime_checks: true

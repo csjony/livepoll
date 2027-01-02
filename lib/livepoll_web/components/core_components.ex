@@ -102,6 +102,7 @@ defmodule LivepollWeb.CoreComponents do
   attr :results, :map, required: true
   attr :mine, :any, default: nil
   attr :big, :boolean, default: false
+  attr :on_word, :string, default: nil, doc: "makes each word a button that sends this event"
 
   @doc """
   A question's results, drawn for its kind: bars for multiple choice, the average
@@ -151,14 +152,26 @@ defmodule LivepollWeb.CoreComponents do
   def results(%{results: %{kind: :words}} = assigns) do
     ~H"""
     <div class={["cloud", @big && "big"]} id="cloud" aria-label="Word cloud">
-      <span
-        :for={w <- @results.words}
-        id={"word-#{:erlang.phash2(w.text)}"}
-        class={"w s#{w.size}"}
-        title={"#{w.count}"}
-      >
-        {w.text}
-      </span>
+      <%= for w <- @results.words do %>
+        <button
+          :if={@on_word}
+          id={"word-#{:erlang.phash2(w.text)}"}
+          class={"w s#{w.size}"}
+          title={"#{w.count}, press to take it off"}
+          phx-click={@on_word}
+          phx-value-word={w.text}
+        >
+          {w.text}
+        </button>
+        <span
+          :if={!@on_word}
+          id={"word-#{:erlang.phash2(w.text)}"}
+          class={"w s#{w.size}"}
+          title={"#{w.count}"}
+        >
+          {w.text}
+        </span>
+      <% end %>
       <p :if={@results.words == []} class="muted">
         No words yet. They appear here as people send them.
       </p>

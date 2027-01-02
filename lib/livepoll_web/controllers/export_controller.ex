@@ -27,7 +27,10 @@ defmodule LivepollWeb.ExportController do
   # Quote every cell, and defuse values a spreadsheet would run as a formula.
   defp cell(value) do
     text = to_string(value)
-    text = if String.starts_with?(text, ~w(= + - @)), do: "'" <> text, else: text
+
+    text =
+      if String.starts_with?(text, ["=", "+", "-", "@", "\t", "\r"]), do: "'" <> text, else: text
+
     ~s(") <> String.replace(text, ~s("), ~s("")) <> ~s(")
   end
 end

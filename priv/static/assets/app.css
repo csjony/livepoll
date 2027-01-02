@@ -105,7 +105,8 @@ input.code { width: 12rem; text-transform: uppercase; letter-spacing: .25em; fon
 .scale-result.big .avg strong { font-size: 5rem; } .scale-result.big .cols { height: 18rem; } .scale-result.big .col .v { font-size: 1.3rem; }
 .cloud { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .35rem 1rem; padding: 1.2rem; min-height: 9rem; text-align: center; }
 .cloud .w { font-weight: 700; line-height: 1.1; transition: font-size .4s; animation: pop .35s ease-out; }
-.cloud .s1 { font-size: .95rem; color: #98a2b3; } .cloud .s2 { font-size: 1.2rem; color: #7c3aed; } .cloud .s3 { font-size: 1.6rem; color: #db2777; }
+button.w { border: none; background: none; padding: 0; }
+.cloud .s1 { font-size: .95rem; color: #667085; } .cloud .s2 { font-size: 1.2rem; color: #7c3aed; } .cloud .s3 { font-size: 1.6rem; color: #db2777; }
 .cloud .s4 { font-size: 2.1rem; color: #4c1d95; } .cloud .s5 { font-size: 2.7rem; color: var(--accent); }
 .cloud.big { min-height: 20rem; gap: .5rem 1.6rem; } .cloud.big .s1 { font-size: 1.3rem; } .cloud.big .s2 { font-size: 1.8rem; }
 .cloud.big .s3 { font-size: 2.5rem; } .cloud.big .s4 { font-size: 3.4rem; } .cloud.big .s5 { font-size: 4.4rem; }
@@ -145,7 +146,7 @@ input.code { width: 12rem; text-transform: uppercase; letter-spacing: .25em; fon
 .stage-results { flex: 1; display: flex; flex-direction: column; justify-content: center; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 1.4rem 1.8rem; box-shadow: var(--shadow); }
 .stage-controls { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-top: 1.2rem; flex-wrap: wrap; }
 .mid-controls { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: center; }
-.confirm { display: inline-flex; gap: .4rem; align-items: center; font-size: .9rem; }
+.confirm { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .9rem; }
 .empty-stage { margin: auto; text-align: center; max-width: 30rem; }
 .reaction-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .float { position: absolute; bottom: -2rem; font-size: 2.2rem; animation: rise 3.2s ease-out forwards; }
