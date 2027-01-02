@@ -3,8 +3,8 @@ FROM elixir:${ELIXIR} AS build
 ENV MIX_ENV=prod
 WORKDIR /app
 RUN mix local.hex --force && mix local.rebar --force
-COPY mix.exs mix.lock* ./
-RUN mix deps.get --only prod && mix deps.compile
+COPY mix.exs mix.lock ./
+RUN mix deps.get --only prod --check-locked && mix deps.compile
 COPY config config
 COPY lib lib
 COPY priv priv

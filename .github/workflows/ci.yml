@@ -38,17 +38,14 @@ jobs:
             deps
             _build
           key: mix-${{ runner.os }}-${{ hashFiles('mix.lock') }}-${{ hashFiles('mix.exs') }}
-      - run: mix deps.get
+      - run: mix deps.get --check-locked
+      - name: No retired or vulnerable packages
+        run: mix hex.audit
+      - run: mix deps.unlock --check-unused
       - run: mix compile --warnings-as-errors
       - name: Formatting
         run: mix format --check-formatted || (mix format && git diff && exit 1)
       - run: mix test
-      - name: Keep the resolved lock file
-        if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: mix-lock
-          path: mix.lock
 
   image:
     runs-on: ubuntu-latest

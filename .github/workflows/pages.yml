@@ -37,7 +37,6 @@ jobs:
       - name: Put the page together
         run: |
           mkdir -p site/shots
-          docker run --rm $(docker build -q --target build .) cat mix.lock > site/mix.lock
           cp -r demo/* priv/static/assets/app.css priv/static/assets/fonts priv/static/favicon.svg site/
           if [ -n "$LIVE_URL" ]; then printf '{"url":"%s"}\n' "$LIVE_URL" > site/live.json; fi
           python3 -m http.server 8088 -d site > /dev/null 2>&1 &
